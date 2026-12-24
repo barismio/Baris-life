@@ -1,0 +1,1901 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>BARIS LIFE RPG — v2</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'] },
+          colors: {
+            rpgBg: '#0B0B0F',
+            rpgCard: '#17171F',
+            rpgSec: '#22222D',
+            rpgGold: '#D4AF37',
+            rpgGoldMuted: '#B99B55',
+            rpgSuccess: '#22C55E',
+            rpgWarn: '#F59E0B',
+            rpgErr: '#EF4444',
+            rpgText: '#F5F5F5',
+            rpgMuted: '#A1A1AA',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    html, body {
+      background-color: #0B0B0F;
+      color: #F5F5F5;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+    .bar-fill { transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1); }
+    .gold-glow { box-shadow: 0 0 24px rgba(212, 175, 55, 0.14); }
+    .card-border { border: 1px solid rgba(255, 255, 255, 0.08); }
+    .gold-border { border: 1px solid rgba(212, 175, 55, 0.34); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    #toast { transition: opacity 0.25s ease, transform 0.25s ease; }
+    input[type="range"] { accent-color: #D4AF37; }
+    select, input, textarea { font-size: 14px; }
+    .tab-panel { animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-28 bg-rpgBg text-rpgText">
+
+  <!-- Toast Bildirim -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[120] px-4 py-2.5 rounded-xl bg-rpgSec gold-border text-xs font-semibold text-rpgText shadow-2xl opacity-0 pointer-events-none -translate-y-2 max-w-[92vw] text-center">
+    Bildirim
+  </div>
+
+  <!-- Onay / Mesaj Modal -->
+  <div id="confirmModal" class="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-rpgCard card-border rounded-2xl p-5 shadow-2xl">
+      <h3 id="confirmTitle" class="text-base font-bold text-rpgText mb-1.5">Emin misin?</h3>
+      <p id="confirmBody" class="text-xs text-rpgMuted leading-relaxed mb-4"></p>
+      <div class="flex gap-2 justify-end">
+        <button id="confirmCancel" class="px-4 py-2 rounded-xl bg-rpgSec text-xs font-semibold text-rpgMuted hover:text-rpgText transition">Vazgeç</button>
+        <button id="confirmOk" class="px-4 py-2 rounded-xl bg-rpgErr/20 border border-rpgErr/40 text-xs font-bold text-rpgErr hover:bg-rpgErr/30 transition">Onayla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Görev Ekle/Düzenle Modal -->
+  <div id="questModal" class="fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-md bg-rpgCard card-border rounded-t-3xl sm:rounded-2xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="questModalTitle" class="text-base font-bold text-rpgGold">Yeni Görev Oluştur</h3>
+        <button onclick="closeQuestModal()" class="w-8 h-8 rounded-full bg-rpgSec text-rpgMuted hover:text-white flex items-center justify-center text-sm">✕</button>
+      </div>
+      <form id="questForm" class="space-y-3.5" onsubmit="handleSaveQuest(event)">
+        <input type="hidden" id="qEditId" />
+        <div>
+          <label class="block text-[11px] font-semibold text-rpgMuted uppercase tracking-wider mb-1">Görev Adı *</label>
+          <input id="qTitle" required placeholder="Örn: 30 dk İngilizce çalışma" class="w-full bg-rpgSec card-border rounded-xl px-3.5 py-2.5 text-rpgText placeholder-zinc-500 focus:outline-none focus:border-rpgGold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-rpgMuted uppercase tracking-wider mb-1">Açıklama</label>
+          <textarea id="qDesc" rows="2" placeholder="Kısa hedef veya not..." class="w-full bg-rpgSec card-border rounded-xl px-3.5 py-2 text-rpgText placeholder-zinc-500 focus:outline-none focus:border-rpgGold resize-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-rpgMuted uppercase tracking-wider mb-1">Özellik</label>
+            <select id="qAttr" class="w-full bg-rpgSec card-border rounded-xl px-3 py-2.5 text-rpgText focus:outline-none focus:border-rpgGold">
+              <option value="iman">İman</option>
+              <option value="fizik">Fizik</option>
+              <option value="zihin">Zihin</option>
+              <option value="finans">Kariyer ve Finans</option>
+              <option value="irade">İrade</option>
+              <option value="aile">Aile ve Sosyal</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-rpgMuted uppercase tracking-wider mb-1">Görev Türü</label>
+            <select id="qType" class="w-full bg-rpgSec card-border rounded-xl px-3 py-2.5 text-rpgText focus:outline-none focus:border-rpgGold">
+              <option value="daily">Günlük (Daily)</option>
+              <option value="weekly">Haftalık (Weekly)</option>
+              <option value="epic">Epik (Epic)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-rpgMuted uppercase tracking-wider mb-1.5">XP Ödülü (Geçmiş tamamlanmaları değiştirmez)</label>
+          <div class="flex flex-wrap gap-1.5 mb-2">
+            <button type="button" onclick="setQuestXP(5)" class="px-2.5 py-1 rounded-lg bg-rpgSec card-border text-[11px] font-bold text-rpgGoldMuted hover:text-rpgGold">5</button>
+            <button type="button" onclick="setQuestXP(10)" class="px-2.5 py-1 rounded-lg bg-rpgSec card-border text-[11px] font-bold text-rpgGoldMuted hover:text-rpgGold">10</button>
+            <button type="button" onclick="setQuestXP(15)" class="px-2.5 py-1 rounded-lg bg-rpgSec card-border text-[11px] font-bold text-rpgGoldMuted hover:text-rpgGold">15</button>
+            <button type="button" onclick="setQuestXP(20)" class="px-2.5 py-1 rounded-lg bg-rpgSec card-border text-[11px] font-bold text-rpgGoldMuted hover:text-rpgGold">20</button>
+            <button type="button" onclick="setQuestXP(30)" class="px-2.5 py-1 rounded-lg bg-rpgSec card-border text-[11px] font-bold text-rpgGoldMuted hover:text-rpgGold">30</button>
+            <button type="button" onclick="setQuestXP(50)" class="px-2.5 py-1 rounded-lg bg-rpgSec card-border text-[11px] font-bold text-rpgGoldMuted hover:text-rpgGold">50</button>
+            <button type="button" onclick="setQuestXP(100)" class="px-2.5 py-1 rounded-lg bg-rpgSec card-border text-[11px] font-bold text-rpgGoldMuted hover:text-rpgGold">100</button>
+          </div>
+          <input id="qXP" type="number" min="1" max="500" value="15" required class="w-full bg-rpgSec card-border rounded-xl px-3.5 py-2 text-rpgGold font-bold focus:outline-none focus:border-rpgGold" />
+        </div>
+        <div class="pt-2 flex gap-2">
+          <button type="button" onclick="closeQuestModal()" class="flex-1 py-3 rounded-xl bg-rpgSec text-xs font-bold text-rpgMuted">İptal</button>
+          <button type="submit" class="flex-1 py-3 rounded-xl bg-rpgGold text-black text-xs font-extrabold hover:bg-[#e2be47] transition">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Boss Ekle/Düzenle Modal -->
+  <div id="bossModal" class="fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-md bg-rpgCard card-border rounded-t-3xl sm:rounded-2xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="bossModalTitle" class="text-base font-bold text-rpgGold">Yeni Boss Mücadelesi</h3>
+        <button onclick="closeBossModal()" class="w-8 h-8 rounded-full bg-rpgSec text-rpgMuted hover:text-white flex items-center justify-center text-sm">✕</button>
+      </div>
+      <form onsubmit="handleSaveBoss(event)" class="space-y-3.5">
+        <input type="hidden" id="bEditId" />
+        <div>
+          <label class="block text-[11px] font-semibold text-rpgMuted uppercase tracking-wider mb-1">Boss Adı *</label>
+          <input id="bName" required placeholder="Örn: Erteleme Canavarı" class="w-full bg-rpgSec card-border rounded-xl px-3.5 py-2.5 text-rpgText placeholder-zinc-500 focus:outline-none focus:border-rpgGold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-rpgMuted uppercase tracking-wider mb-1">Açıklama</label>
+          <textarea id="bDesc" rows="2" placeholder="Bu hafta yenmek istediğin engel..." class="w-full bg-rpgSec card-border rounded-xl px-3.5 py-2 text-rpgText placeholder-zinc-500 focus:outline-none focus:border-rpgGold resize-none"></textarea>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-rpgMuted uppercase tracking-wider mb-1">Ödül XP'nin Yazılacağı Özellik *</label>
+          <select id="bAttr" class="w-full bg-rpgSec card-border rounded-xl px-3 py-2.5 text-rpgText focus:outline-none focus:border-rpgGold">
+            <option value="irade">İrade</option>
+            <option value="iman">İman</option>
+            <option value="fizik">Fizik</option>
+            <option value="zihin">Zihin</option>
+            <option value="finans">Kariyer ve Finans</option>
+            <option value="aile">Aile ve Sosyal</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-rpgMuted uppercase tracking-wider mb-1">Zorluk</label>
+            <select id="bDiff" class="w-full bg-rpgSec card-border rounded-xl px-3 py-2.5 text-rpgText focus:outline-none focus:border-rpgGold">
+              <option value="Kolay">Kolay</option>
+              <option value="Orta" selected>Orta</option>
+              <option value="Yüksek">Yüksek</option>
+              <option value="Efsanevi">Efsanevi</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-rpgMuted uppercase tracking-wider mb-1">Ödül XP</label>
+            <input id="bXP" type="number" min="10" max="500" value="50" class="w-full bg-rpgSec card-border rounded-xl px-3 py-2.5 text-rpgGold font-bold focus:outline-none focus:border-rpgGold" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-rpgMuted uppercase tracking-wider mb-1">Alt Görevler (her satıra bir tane)</label>
+          <textarea id="bTasks" rows="3" placeholder="20 dk telefonsuz çalışma&#10;Yatmadan 1 saat önce ekranı kapat" class="w-full bg-rpgSec card-border rounded-xl px-3.5 py-2 text-rpgText placeholder-zinc-500 focus:outline-none focus:border-rpgGold resize-none"></textarea>
+        </div>
+        <div class="pt-2 flex gap-2">
+          <button type="button" onclick="closeBossModal()" class="flex-1 py-3 rounded-xl bg-rpgSec text-xs font-bold text-rpgMuted">İptal</button>
+          <button type="submit" class="flex-1 py-3 rounded-xl bg-rpgGold text-black text-xs font-extrabold">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Kişisel Ödül Modal -->
+  <div id="rewardModal" class="fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-md bg-rpgCard card-border rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-rpgGold">Kişisel Ödül Ekle</h3>
+        <button onclick="closeRewardModal()" class="w-8 h-8 rounded-full bg-rpgSec text-rpgMuted hover:text-white flex items-center justify-center text-sm">✕</button>
+      </div>
+      <form onsubmit="handleSaveReward(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-[11px] font-semibold text-rpgMuted uppercase tracking-wider mb-1">Ödül Adı *</label>
+          <input id="rTitle" required placeholder="Örn: Kahve molası / Yeni ekipman" class="w-full bg-rpgSec card-border rounded-xl px-3.5 py-2.5 text-rpgText focus:outline-none focus:border-rpgGold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-rpgMuted uppercase tracking-wider mb-1">Açılma XP Eşiği (Toplam XP)</label>
+          <input id="rThreshold" type="number" min="10" max="50000" value="150" required class="w-full bg-rpgSec card-border rounded-xl px-3.5 py-2.5 text-rpgGold font-bold focus:outline-none focus:border-rpgGold" />
+        </div>
+        <div class="pt-2 flex gap-2">
+          <button type="button" onclick="closeRewardModal()" class="flex-1 py-3 rounded-xl bg-rpgSec text-xs font-bold text-rpgMuted">İptal</button>
+          <button type="submit" class="flex-1 py-3 rounded-xl bg-rpgGold text-black text-xs font-extrabold">Ekle</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Ana İçerik Kapsayıcı -->
+  <div class="max-w-xl mx-auto px-4 pt-4">
+    <!-- Üst Başlık -->
+    <header class="flex items-center justify-between gap-3 mb-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-extrabold tracking-[0.2em] text-rpgGold uppercase">BARIS LIFE RPG</span>
+          <span class="text-[9px] px-1.5 py-0.5 rounded bg-rpgSec text-rpgGoldMuted font-bold">v2</span>
+        </div>
+        <div id="headerDate" class="text-[11px] text-rpgMuted mt-0.5">Yükleniyor...</div>
+      </div>
+      <div id="headerLevelBadge" class="px-3 py-1.5 rounded-full bg-rpgCard gold-border text-[11px] font-extrabold text-rpgGold tracking-wide">
+        SEVİYE 1
+      </div>
+    </header>
+
+    <!-- 1. DASHBOARD -->
+    <main id="panel-dashboard" class="tab-panel space-y-4">
+      <!-- Karakter Kartı + Avatar -->
+      <div class="bg-rpgCard gold-border rounded-2xl p-4 gold-glow relative overflow-hidden">
+        <div class="flex items-center gap-3.5">
+          <div id="dashAvatar" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#2a2414] to-rpgSec gold-border flex items-center justify-center shrink-0"></div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <h1 class="text-lg font-extrabold tracking-tight text-rpgText">BARIS</h1>
+              <span id="dashWeeklyXP" class="text-[11px] font-bold text-rpgSuccess bg-rpgSuccess/10 border border-rpgSuccess/25 px-2 py-0.5 rounded-full">7G: +0 XP</span>
+            </div>
+            <div id="dashGearLabel" class="text-[10px] font-semibold text-rpgGold mt-0.5">Çaylak Pelerini</div>
+            <div id="dashXPText" class="text-xs font-semibold text-rpgGoldMuted mt-0.5 mb-1.5">0 / 100 XP · Toplam 0 XP</div>
+            <div class="w-full h-2.5 bg-rpgBg rounded-full overflow-hidden card-border">
+              <div id="dashXPBar" class="bar-fill h-full bg-gradient-to-r from-rpgGoldMuted to-rpgGold rounded-full" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-white/5 text-center">
+          <div>
+            <div id="dashDailyRate" class="text-sm font-extrabold text-rpgText">0%</div>
+            <div class="text-[10px] text-rpgMuted uppercase tracking-wider">Günlük Oran</div>
+          </div>
+          <div>
+            <div id="dashCompletedTotal" class="text-sm font-extrabold text-rpgGold">0</div>
+            <div class="text-[10px] text-rpgMuted uppercase tracking-wider">Tamamlanan</div>
+          </div>
+          <div>
+            <div id="dashNextLvl" class="text-sm font-extrabold text-rpgText">100</div>
+            <div class="text-[10px] text-rpgMuted uppercase tracking-wider">Kalan XP</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Altı Özellik Özeti -->
+      <section>
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-rpgMuted">Altı Gelişim Alanı</h2>
+          <button onclick="switchTab('character')" class="text-[11px] font-semibold text-rpgGold hover:underline">Tümünü Gör</button>
+        </div>
+        <div id="dashAttrGrid" class="grid grid-cols-2 gap-2.5"></div>
+      </section>
+
+      <!-- Günlük Görevler -->
+      <section class="bg-rpgCard card-border rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-rpgText">Günlük Görevler</h2>
+            <p class="text-[11px] text-rpgMuted">Tamamlandığı andaki XP değeri sabitlenir</p>
+          </div>
+          <button onclick="openQuestModal('daily')" class="px-3 py-1.5 rounded-xl bg-rpgSec hover:bg-white/10 gold-border text-[11px] font-bold text-rpgGold">+ Ekle</button>
+        </div>
+        <div id="dashDailyQuests" class="space-y-2"></div>
+      </section>
+
+      <!-- Aktif Boss & Son Başarımlar -->
+      <section id="dashActiveBossCard" class="bg-rpgCard card-border rounded-2xl p-4"></section>
+      <section class="bg-rpgCard card-border rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-bold text-rpgText">Son Başarımlar</h2>
+          <button onclick="switchTab('achievements')" class="text-[11px] font-semibold text-rpgGold hover:underline">Tümü</button>
+        </div>
+        <div id="dashRecentAchievements" class="space-y-2"></div>
+      </section>
+    </main>
+
+    <!-- 2. CHARACTER -->
+    <main id="panel-character" class="tab-panel hidden space-y-4">
+      <div class="bg-rpgCard gold-border rounded-2xl p-5 text-center gold-glow">
+        <div id="charAvatar" class="w-24 h-24 mx-auto rounded-3xl bg-gradient-to-br from-[#2f2713] to-rpgSec gold-border flex items-center justify-center mb-3"></div>
+        <h2 class="text-xl font-extrabold tracking-wide text-rpgText">BARIS</h2>
+        <p class="text-xs text-rpgGoldMuted mt-0.5 italic">"Your life. Your character. Your journey."</p>
+        <div class="flex items-center justify-center gap-3 mt-4">
+          <div class="px-3.5 py-2 rounded-xl bg-rpgSec card-border">
+            <div id="charLevel" class="text-base font-extrabold text-rpgGold">1</div>
+            <div class="text-[10px] text-rpgMuted uppercase">Seviye</div>
+          </div>
+          <div class="px-3.5 py-2 rounded-xl bg-rpgSec card-border">
+            <div id="charTotalXP" class="text-base font-extrabold text-rpgText">0</div>
+            <div class="text-[10px] text-rpgMuted uppercase">Toplam XP</div>
+          </div>
+          <div class="px-3.5 py-2 rounded-xl bg-rpgSec card-border">
+            <div id="charDoneCount" class="text-base font-extrabold text-rpgSuccess">0</div>
+            <div class="text-[10px] text-rpgMuted uppercase">Görev</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ekipman Kademeleri -->
+      <div class="bg-rpgCard card-border rounded-2xl p-4">
+        <h3 class="text-sm font-bold text-rpgText mb-1">Görsel Ekipman Kademeleri</h3>
+        <p class="text-[11px] text-rpgMuted mb-3">Seviye atladıkça karakter avatarın yeni ekipmanlar kuşanır.</p>
+        <div id="gearList" class="grid grid-cols-2 gap-2"></div>
+      </div>
+
+      <!-- Kişisel Ödüller -->
+      <div class="bg-rpgCard card-border rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <h3 class="text-sm font-bold text-rpgText">Kişisel Ödüller</h3>
+            <p class="text-[11px] text-rpgMuted">Ödül talep etmek karakter seviyeni düşürmez.</p>
+          </div>
+          <button onclick="openRewardModal()" class="px-3 py-1.5 rounded-xl bg-rpgSec gold-border text-[11px] font-bold text-rpgGold">+ Ödül</button>
+        </div>
+        <div id="rewardsList" class="space-y-2"></div>
+      </div>
+
+      <!-- Altı Özellik -->
+      <div class="bg-rpgCard card-border rounded-2xl p-4">
+        <h3 class="text-sm font-bold text-rpgText mb-1">Karakter Özellikleri</h3>
+        <p class="text-[11px] text-rpgMuted mb-3">İman alanındaki XP yalnızca kişisel alışkanlık takibidir.</p>
+        <div id="charAttrList" class="space-y-3"></div>
+      </div>
+
+      <!-- XP Ledger -->
+      <div class="bg-rpgCard card-border rounded-2xl p-4">
+        <h3 class="text-sm font-bold text-rpgText mb-1">XP Hareket Defteri (Ledger)</h3>
+        <p class="text-[11px] text-rpgMuted mb-3">Görev ve Boss XP kayıtları sabitlenir; geri alımlar ters kayıt olarak eklenir.</p>
+        <div id="xpLedgerList" class="space-y-2 max-h-72 overflow-y-auto no-scrollbar"></div>
+      </div>
+    </main>
+
+    <!-- 3. QUESTS -->
+    <main id="panel-quests" class="tab-panel hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-extrabold text-rpgText">Görevler</h2>
+          <p class="text-[11px] text-rpgMuted">Günlük, haftalık ve epik hedeflerini yönet.</p>
+        </div>
+        <button onclick="openQuestModal()" class="px-3.5 py-2 rounded-xl bg-rpgGold text-black text-xs font-extrabold hover:bg-[#e2be47] transition">
+          + Yeni Görev
+        </button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 bg-rpgCard p-1 rounded-xl card-border">
+        <button onclick="setQuestFilter('daily')" data-qfilter="daily" class="qfilter-btn py-2 rounded-lg text-xs font-bold bg-rpgSec text-rpgGold transition">Günlük</button>
+        <button onclick="setQuestFilter('weekly')" data-qfilter="weekly" class="qfilter-btn py-2 rounded-lg text-xs font-bold text-rpgMuted transition">Haftalık</button>
+        <button onclick="setQuestFilter('epic')" data-qfilter="epic" class="qfilter-btn py-2 rounded-lg text-xs font-bold text-rpgMuted transition">Epik</button>
+      </div>
+
+      <div id="questsListContainer" class="space-y-2.5"></div>
+    </main>
+
+    <!-- 4. ACHIEVEMENTS & BOSSES -->
+    <main id="panel-achievements" class="tab-panel hidden space-y-4">
+      <div class="bg-rpgCard card-border rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-base font-extrabold text-rpgText">Başarımlar</h2>
+          <span id="achSummary" class="text-[11px] font-bold text-rpgGold">0 / 6 Açık</span>
+        </div>
+        <p class="text-[11px] text-rpgMuted mb-3">Kilometre taşlarını tamamlayarak rozetleri aç.</p>
+        <div id="achievementsList" class="space-y-2.5"></div>
+      </div>
+
+      <div class="bg-rpgCard card-border rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-rpgText">Boss Mücadeleleri</h2>
+            <p class="text-[11px] text-rpgMuted">Ödül XP seçtiğin özelliğe yazılır ve ters kayıtla geri alınabilir.</p>
+          </div>
+          <button onclick="openBossModal()" class="px-3 py-1.5 rounded-xl bg-rpgSec gold-border text-[11px] font-bold text-rpgGold">+ Boss Ekle</button>
+        </div>
+        <div id="bossList" class="space-y-3"></div>
+      </div>
+    </main>
+
+    <!-- 5. STATISTICS, CALENDAR, COMPARISON, REVIEW, JOURNAL, EVENTS, BACKUP, TESTS -->
+    <main id="panel-statistics" class="tab-panel hidden space-y-4">
+      <!-- XP Grafiği (Son 7 Gün) -->
+      <div class="bg-rpgCard card-border rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-rpgText">XP Gelişimi (Son 7 Gün)</h2>
+            <p class="text-[11px] text-rpgMuted">Günlük net XP</p>
+          </div>
+          <span id="statWeekTotal" class="text-xs font-bold text-rpgGold">+0 XP</span>
+        </div>
+        <div id="weeklyBarChart" class="flex items-end justify-between gap-2 h-32 pt-4"></div>
+      </div>
+
+      <!-- Görev Geçmişi Takvimi -->
+      <div class="bg-rpgCard card-border rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-rpgText">Görev Geçmişi Takvimi</h2>
+            <p id="calMonthLabel" class="text-[11px] text-rpgMuted">Bu ay</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-[9px] text-rpgMuted">
+            <span class="w-2.5 h-2.5 rounded bg-rpgSec inline-block"></span>0
+            <span class="w-2.5 h-2.5 rounded bg-rpgGoldMuted/40 inline-block"></span>1-2
+            <span class="w-2.5 h-2.5 rounded bg-rpgGold inline-block"></span>3+
+          </div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] text-rpgMuted mb-1.5 font-semibold">
+          <div>Pzt</div><div>Sal</div><div>Çar</div><div>Per</div><div>Cum</div><div>Cmt</div><div>Paz</div>
+        </div>
+        <div id="questCalendarGrid" class="grid grid-cols-7 gap-1.5"></div>
+      </div>
+
+      <!-- 30 / 90 / 365 Günlük Karakter Karşılaştırması -->
+      <div class="bg-rpgCard card-border rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-rpgText">30 / 90 / 365G Karşılaştırma</h2>
+          <div class="flex gap-1 bg-rpgBg p-0.5 rounded-lg card-border">
+            <button onclick="setTimelineRange(30)" data-trange="30" class="trange-btn px-2 py-1 rounded text-[10px] font-bold bg-rpgSec text-rpgGold">30G</button>
+            <button onclick="setTimelineRange(90)" data-trange="90" class="trange-btn px-2 py-1 rounded text-[10px] font-bold text-rpgMuted">90G</button>
+            <button onclick="setTimelineRange(365)" data-trange="365" class="trange-btn px-2 py-1 rounded text-[10px] font-bold text-rpgMuted">365G</button>
+          </div>
+        </div>
+        <div id="timelineSummary" class="grid grid-cols-3 gap-2 mb-3 text-center"></div>
+        <div id="attrBreakdown" class="space-y-2"></div>
+      </div>
+
+      <!-- Haftalık Denge Değerlendirmesi (Haftada Tek Kayıt + Geçmiş) -->
+      <div class="bg-rpgCard card-border rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-sm font-bold text-rpgText">Haftalık Denge Değerlendirmesi</h2>
+          <span id="currentWeekBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-rpgSec text-rpgGold"></span>
+        </div>
+        <p class="text-[11px] text-rpgMuted mb-3">Her hafta tek kayıt tutulur; yeniden kaydetmek bu haftanın kaydını günceller. Puanlar XP'yi etkilemez.</p>
+        <div id="balanceSliders" class="space-y-2.5 mb-3"></div>
+        <div class="space-y-2 mb-3">
+          <input id="revDid" placeholder="Bu hafta ne yaptım / neyi başardım?" class="w-full bg-rpgSec card-border rounded-xl px-3 py-2 text-xs text-rpgText placeholder-zinc-500 focus:outline-none focus:border-rpgGold" />
+          <input id="revNext" placeholder="Nerede zorlandım / gelecek hafta neyi geliştireceğim?" class="w-full bg-rpgSec card-border rounded-xl px-3 py-2 text-xs text-rpgText placeholder-zinc-500 focus:outline-none focus:border-rpgGold" />
+        </div>
+        <button id="saveReviewBtn" onclick="saveWeeklyReview()" class="w-full py-2.5 rounded-xl bg-rpgGold text-black text-xs font-extrabold">Bu Haftanın Değerlendirmesini Kaydet</button>
+        <div id="weeklyReviewHistory" class="mt-4 pt-3 border-t border-white/5 space-y-2 max-h-60 overflow-y-auto no-scrollbar"></div>
+      </div>
+
+      <!-- Kişisel Günlük -->
+      <div class="bg-rpgCard card-border rounded-2xl p-4">
+        <h2 class="text-sm font-bold text-rpgText mb-1">Kişisel Günlük</h2>
+        <div class="flex gap-2 mb-3">
+          <input id="journalInput" placeholder="Bugünün kısa notu..." class="flex-1 bg-rpgSec card-border rounded-xl px-3 py-2 text-xs text-rpgText placeholder-zinc-500 focus:outline-none focus:border-rpgGold" />
+          <button onclick="addJournalEntry()" class="px-3.5 py-2 rounded-xl bg-rpgSec gold-border text-xs font-bold text-rpgGold">Kaydet</button>
+        </div>
+        <div id="journalList" class="space-y-2 max-h-44 overflow-y-auto no-scrollbar"></div>
+      </div>
+
+      <!-- Life Events -->
+      <div class="bg-rpgCard card-border rounded-2xl p-4">
+        <h2 class="text-sm font-bold text-rpgText mb-1">Life Events (Dönüm Noktaları)</h2>
+        <div class="flex gap-2 mb-3">
+          <input id="eventInput" placeholder="Örn: İlk müşteri, ilk vlog..." class="flex-1 bg-rpgSec card-border rounded-xl px-3 py-2 text-xs text-rpgText placeholder-zinc-500 focus:outline-none focus:border-rpgGold" />
+          <button onclick="addLifeEvent()" class="px-3.5 py-2 rounded-xl bg-rpgSec gold-border text-xs font-bold text-rpgGold">Ekle</button>
+        </div>
+        <div id="lifeEventsList" class="space-y-2 max-h-44 overflow-y-auto no-scrollbar"></div>
+      </div>
+
+      <!-- Ayarlar, Veri Yedekleme & Otomatik Yedek -->
+      <div class="bg-rpgCard card-border rounded-2xl p-4 space-y-3">
+        <div>
+          <h2 class="text-sm font-bold text-rpgText">Ayarlar & Veri Yedekleme</h2>
+          <p class="text-[11px] text-rpgMuted">Şema Sürümü: v2 · Senkron Durumu: <span id="syncStatusText" class="text-rpgSuccess font-semibold">Yerel (Hazır)</span></p>
+        </div>
+        <label class="flex items-center justify-between gap-3 bg-rpgSec card-border rounded-xl px-3 py-2.5 cursor-pointer">
+          <div>
+            <div class="text-xs font-bold text-rpgText">Otomatik JSON Yedekleme</div>
+            <div id="lastBackupLabel" class="text-[10px] text-rpgMuted">Her değişiklikte cihaz içi yedek snapshot'ı alır</div>
+          </div>
+          <input id="autoBackupToggle" type="checkbox" onchange="toggleAutoBackup(this.checked)" class="w-4 h-4 accent-[#D4AF37]" />
+        </label>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="exportJSON()" class="py-2.5 rounded-xl bg-rpgSec card-border text-xs font-bold text-rpgText hover:border-rpgGold transition">JSON Dışa Aktar</button>
+          <button onclick="exportCSV()" class="py-2.5 rounded-xl bg-rpgSec card-border text-xs font-bold text-rpgText hover:border-rpgGold transition">CSV Dışa Aktar</button>
+          <label class="py-2.5 rounded-xl bg-rpgSec card-border text-xs font-bold text-rpgGold text-center cursor-pointer hover:border-rpgGold transition">
+            JSON Geri Yükle
+            <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+          </label>
+          <button onclick="confirmResetAll()" class="py-2.5 rounded-xl bg-rpgErr/15 border border-rpgErr/35 text-xs font-bold text-rpgErr hover:bg-rpgErr/25 transition">Tümünü Sıfırla</button>
+        </div>
+        <div class="pt-3 border-t border-white/5">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-xs font-extrabold text-rpgGold uppercase tracking-wider">Sistem Testleri</h3>
+              <p class="text-[10px] text-rpgMuted">Canlı verine dokunmadan bellek içi doğrulama çalıştırır.</p>
+            </div>
+            <button onclick="runSelfTests()" class="px-3 py-1.5 rounded-xl bg-rpgGold text-black text-[11px] font-extrabold">Tüm Testleri Çalıştır</button>
+          </div>
+          <div id="selfTestResults" class="space-y-1.5"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Alt Sabit 5 Sekmeli Navigasyon -->
+  <nav class="fixed bottom-0 left-0 right-0 z-50 bg-[#0B0B0F]/95 backdrop-blur-md border-t border-white/10">
+    <div class="max-w-xl mx-auto grid grid-cols-5 gap-1 px-1.5 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-rpgGold transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M4 10v10a1 1 0 001 1h4m6 0h4a1 1 0 001-1V10"/></svg>
+        <span class="text-[10px] font-bold">Dashboard</span>
+      </button>
+      <button onclick="switchTab('character')" data-tab="character" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-rpgMuted transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+        <span class="text-[10px] font-bold">Character</span>
+      </button>
+      <button onclick="switchTab('quests')" data-tab="quests" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-rpgMuted transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+        <span class="text-[10px] font-bold">Quests</span>
+      </button>
+      <button onclick="switchTab('achievements')" data-tab="achievements" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-rpgMuted transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-9a5 5 0 0010 0V5H7v7z"/></svg>
+        <span class="text-[10px] font-bold">Achievements</span>
+      </button>
+      <button onclick="switchTab('statistics')" data-tab="statistics" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-rpgMuted transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20h16M7 16v-5m5 5V8m5 8v-3"/></svg>
+        <span class="text-[10px] font-bold">Statistics</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const SCHEMA_VERSION = 2;
+    const STORAGE_KEY = "baris_life_rpg_v2";
+    const LEGACY_KEYS = ["baris_life_rpg_v1"];
+    const AUTO_BACKUP_KEY = "baris_life_rpg_autobackup";
+    const TZ = "Europe/Istanbul";
+
+    // Cloud-Sync-Ready StorageAdapter
+    const StorageAdapter = {
+      syncStatus: "Yerel (Hazır)",
+      get(key) {
+        try { return localStorage.getItem(key); } catch (e) { console.error(e); return null; }
+      },
+      set(key, val) {
+        try { localStorage.setItem(key, val); return true; } catch (e) { console.error(e); return false; }
+      },
+      export(stateObj) {
+        return JSON.stringify(stateObj, null, 2);
+      },
+      import(jsonStr) {
+        return JSON.parse(jsonStr);
+      }
+    };
+
+    const ATTR_META = {
+      iman:   { name: "İman",              icon: "☾", desc: "Namaz, Kur'an, dua ve kişisel alışkanlık takibi" },
+      fizik:  { name: "Fizik",             icon: "◆", desc: "Ağırlık antrenmanı, kardiyo, yürüyüş, beslenme, uyku" },
+      zihin:  { name: "Zihin",             icon: "◈", desc: "İngilizce, kitap, eğitim, araştırma ve yeni beceriler" },
+      finans: { name: "Kariyer ve Finans", icon: "▲", desc: "İş geliştirme, müşteri kazanma, ArtSan Plastik, bütçe" },
+      irade:  { name: "İrade",             icon: "⬡", desc: "Ertelemeyi aşma, telefon kontrolü, disiplin ve öz kontrol" },
+      aile:   { name: "Aile ve Sosyal",    icon: "◎", desc: "Eş ve çocukla kaliteli zaman, aile aktiviteleri" }
+    };
+
+    const GEAR_TIERS = [
+      { minLevel: 1, name: "Çaylak Pelerini", desc: "Yolculuğun ilk zırhı" },
+      { minLevel: 2, name: "Demir Kalkan",    desc: "İstikrarlı savunma" },
+      { minLevel: 3, name: "Altın Miğfer",    desc: "Odak ve berraklık" },
+      { minLevel: 5, name: "Usta Zırhı",      desc: "Disiplin ustası" },
+      { minLevel: 8, name: "Efsanevi Taç",    desc: "Gerçek hayat şampiyonu" }
+    ];
+
+    const ACHIEVEMENT_DEFS = [
+      { id: "demir_irade",   title: "Demir İrade",    desc: "7 irade görevi tamamla",              target: 7,  attr: "irade" },
+      { id: "gucleniyorum",  title: "Güçleniyorum",   desc: "12 fizik/antrenman görevi tamamla",   target: 12, attr: "fizik" },
+      { id: "bilge",         title: "Bilge",          desc: "10 zihin/öğrenme görevi tamamla",     target: 10, attr: "zihin" },
+      { id: "girisimci",     title: "Girişimci",      desc: "5 kariyer & finans görevi tamamla",   target: 5,  attr: "finans" },
+      { id: "aile_onceligi", title: "Aile Önceliği",  desc: "10 aile ve sosyal aktivite tamamla",  target: 10, attr: "aile" },
+      { id: "istikrar",      title: "İstikrar",       desc: "Toplam 30 görev tamamla",             target: 30, attr: "all" }
+    ];
+
+    // Tarih & ISO Hafta Yardımcıları (Europe/Istanbul)
+    function getIstanbulDateKey(date = new Date()) {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit"
+      }).formatToParts(date);
+      const y = parts.find(p => p.type === "year").value;
+      const m = parts.find(p => p.type === "month").value;
+      const d = parts.find(p => p.type === "day").value;
+      return `${y}-${m}-${d}`;
+    }
+
+    function getIstanbulWeekKey(date = new Date()) {
+      const dk = getIstanbulDateKey(date);
+      const [y, m, d] = dk.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      const dayNum = dt.getUTCDay() || 7;
+      dt.setUTCDate(dt.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+      const weekNo = Math.ceil((((dt - yearStart) / 86400000) + 1) / 7);
+      return `${dt.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+    }
+
+    function formatTRDate(date = new Date()) {
+      return new Intl.DateTimeFormat("tr-TR", {
+        timeZone: TZ, day: "2-digit", month: "long", year: "numeric", weekday: "long"
+      }).format(date);
+    }
+
+    function formatTRDateTime(iso) {
+      return new Intl.DateTimeFormat("tr-TR", {
+        timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+      }).format(new Date(iso));
+    }
+
+    // Seviye Formülü: XP Required = 100 + (50 * (Current Level - 1))
+    function computeLevelProgress(totalXP, minLevel = 1) {
+      let xp = Math.max(0, Number(totalXP) || 0);
+      let level = 1;
+      let req = 100;
+      while (xp >= req) {
+        xp -= req;
+        level += 1;
+        req = 100 + 50 * (level - 1);
+      }
+      if (level < minLevel) {
+        level = minLevel;
+        req = 100 + 50 * (level - 1);
+        xp = 0;
+      }
+      return { level, currentXP: xp, requiredXP: req, pct: Math.min(100, Math.round((xp / req) * 100)) };
+    }
+
+    function getCurrentGear(level) {
+      let current = GEAR_TIERS[0];
+      for (const g of GEAR_TIERS) {
+        if (level >= g.minLevel) current = g;
+      }
+      return current;
+    }
+
+    function renderAvatarSVG(level, size = "md") {
+      const dim = size === "lg" ? "w-20 h-20" : "w-12 h-12";
+      const hasShield = level >= 2;
+      const hasHelmet = level >= 3;
+      const hasArmor = level >= 5;
+      const hasCrown = level >= 8;
+      return `
+        <svg viewBox="0 0 64 64" class="${dim}" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Pelerin (Lv.1+) -->
+          <path d="M16 54 L22 28 L42 28 L48 54 Z" fill="${hasArmor ? '#3a2f12' : '#22222D'}" stroke="${hasArmor ? '#D4AF37' : '#B99B55'}" stroke-width="2"/>
+          <!-- Gövde / Zırh -->
+          <rect x="23" y="29" width="18" height="20" rx="5" fill="${hasArmor ? '#D4AF37' : '#17171F'}" stroke="#D4AF37" stroke-width="2"/>
+          <!-- Baş -->
+          <circle cx="32" cy="20" r="8.5" fill="#2b2b36" stroke="${hasHelmet ? '#D4AF37' : '#A1A1AA'}" stroke-width="2"/>
+          <!-- Altın Miğfer (Lv.3+) -->
+          ${hasHelmet ? `<path d="M23 19 C23 12 41 12 41 19 L38 20 L32 16 L26 20 Z" fill="#D4AF37"/>` : ''}
+          <!-- Efsanevi Taç (Lv.8+) -->
+          ${hasCrown ? `<path d="M24 12 L27 6 L32 11 L37 6 L40 12 Z" fill="#F59E0B" stroke="#D4AF37" stroke-width="1"/>` : ''}
+          <!-- Demir Kalkan (Lv.2+) -->
+          ${hasShield ? `<path d="M12 31 L22 31 L22 41 C22 46 17 49 17 49 C17 49 12 46 12 41 Z" fill="#22222D" stroke="#D4AF37" stroke-width="2"/>` : ''}
+        </svg>`;
+    }
+
+    function createInitialState() {
+      const today = getIstanbulDateKey();
+      const week = getIstanbulWeekKey();
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        character: { name: "BARIS", maxLevel: 1 },
+        attributes: {
+          iman:   { xp: 0, maxLevel: 1, completed: 0 },
+          fizik:  { xp: 0, maxLevel: 1, completed: 0 },
+          zihin:  { xp: 0, maxLevel: 1, completed: 0 },
+          finans: { xp: 0, maxLevel: 1, completed: 0 },
+          irade:  { xp: 0, maxLevel: 1, completed: 0 },
+          aile:   { xp: 0, maxLevel: 1, completed: 0 }
+        },
+        questTemplates: [
+          { id: "qt_namaz",    title: "Namaz alışkanlıklarını takip et", desc: "Kişisel günlük takip",      attributeId: "iman",   type: "daily",  xp: 20, archived: false },
+          { id: "qt_beslenme", title: "Beslenme hedefine uy",            desc: "Temiz beslenme ve su",      attributeId: "fizik",  type: "daily",  xp: 10, archived: false },
+          { id: "qt_spor",     title: "Antrenman veya yürüyüş",          desc: "En az 30 dk hareket",       attributeId: "fizik",  type: "daily",  xp: 30, archived: false },
+          { id: "qt_ing",      title: "İngilizce çalışma",               desc: "30 dk odak çalışma",        attributeId: "zihin",  type: "daily",  xp: 15, archived: false },
+          { id: "qt_is",       title: "İş geliştirme adımı",             desc: "ArtSan Plastik / müşteri",  attributeId: "finans", type: "daily",  xp: 20, archived: false },
+          { id: "qt_aile",     title: "Aileyle kaliteli zaman",          desc: "Eş ve çocukla telefonsuz",  attributeId: "aile",   type: "daily",  xp: 20, archived: false },
+          { id: "qt_tel",      title: "Telefon kullanımını yönet",       desc: "Yatmadan önce ekran kapalı",attributeId: "irade",  type: "daily",  xp: 15, archived: false },
+          { id: "qt_w_spor",   title: "Haftada 3 antrenman",             desc: "Haftalık güç hedefi",       attributeId: "fizik",  type: "weekly", xp: 50, archived: false },
+          { id: "qt_w_fin",    title: "Haftalık finans değerlendirmesi", desc: "Bütçe ve tasarruf kontrolü",attributeId: "finans", type: "weekly", xp: 30, archived: false },
+          { id: "qt_w_aile",   title: "Haftalık aile aktivitesi",        desc: "Özel dışarı/ev etkinliği",  attributeId: "aile",   type: "weekly", xp: 30, archived: false },
+          { id: "qt_e_vlog",   title: "İlk 10 vlog videosunu yayınla",   desc: "Uzun vadeli içerik hedefi", attributeId: "zihin",  type: "epic",   xp: 100, archived: false },
+          { id: "qt_e_musteri",title: "Yeni müşteri kazan",              desc: "ArtSan Plastik büyüme",     attributeId: "finans", type: "epic",   xp: 100, archived: false }
+        ],
+        questInstances: [], // { id, templateId, periodKey, completed, completedAt, xpSnapshot }
+        xpTransactions: [], // { id, sourceType, sourceId, source, attributeId, delta, xpSnapshot, timestamp, dateKey, reversalOfId, reversed }
+        userAchievements: {},
+        bosses: [
+          {
+            id: "boss_erteleme", name: "Erteleme Canavarı", diff: "Orta", attributeId: "irade", rewardXp: 50,
+            desc: "Canın istemediği halde önemli işe başlama mücadelesi.",
+            tasks: [
+              { id: "bt1", text: "20 dk odaklanarak zor bir işe başla", done: false },
+              { id: "bt2", text: "Günün en önemli tek işini sabah bitir", done: false }
+            ],
+            completed: false, unlockedForEdit: false, weekKey: week
+          },
+          {
+            id: "boss_telefon", name: "Telefon Kullanımı", diff: "Yüksek", attributeId: "irade", rewardXp: 50,
+            desc: "Gereksiz ekran süresini ve oyun kaçışlarını yönet.",
+            tasks: [
+              { id: "bt3", text: "Yatmadan 1 saat önce telefonu bırak", done: false },
+              { id: "bt4", text: "Bildirimleri ve dikkat dağıtanları sustur", done: false }
+            ],
+            completed: false, unlockedForEdit: false, weekKey: week
+          },
+          {
+            id: "boss_konfor", name: "Konfor Alanı", diff: "Orta", attributeId: "finans", rewardXp: 50,
+            desc: "Seni geliştirecek ertelediğin iş adımını tamamla.",
+            tasks: [
+              { id: "bt5", text: "Ertelediğin bir konuşmayı veya teklifi yap", done: false }
+            ],
+            completed: false, unlockedForEdit: false, weekKey: week
+          }
+        ],
+        weeklyReviews: [], // { weekKey, date, updatedAt, scores, did, next }
+        rewards: [
+          { id: "rw_coffee", title: "Özel kahve molası", thresholdXp: 100, claimedAt: null },
+          { id: "rw_gear",   title: "Yeni spor / çalışma ekipmanı", thresholdXp: 500, claimedAt: null }
+        ],
+        journalEntries: [],
+        lifeEvents: [
+          { id: "le_init", text: "BARIS LIFE RPG v2 yolculuğu başladı", date: today }
+        ],
+        settings: { autoBackup: true, lastBackupAt: null },
+        ui: { questFilter: "daily", timelineRange: 30 }
+      };
+    }
+
+    // Veri Sürümleme ve Migration (v1 -> v2)
+    function migrateState(raw) {
+      const base = createInitialState();
+      if (!raw || typeof raw !== "object") return base;
+      const s = { ...base, ...raw };
+
+      // Attributes normalize (kariyer -> finans)
+      const srcAttrs = raw.attributes || {};
+      s.attributes = {
+        iman:   normalizeAttr(srcAttrs.iman),
+        fizik:  normalizeAttr(srcAttrs.fizik),
+        zihin:  normalizeAttr(srcAttrs.zihin),
+        finans: normalizeAttr(srcAttrs.finans || srcAttrs.kariyer),
+        irade:  normalizeAttr(srcAttrs.irade),
+        aile:   normalizeAttr(srcAttrs.aile)
+      };
+
+      // Quest templates normalize (attr -> attributeId)
+      s.questTemplates = Array.isArray(raw.questTemplates) ? raw.questTemplates.map(t => ({
+        id: t.id || `qt_${Math.random().toString(36).slice(2, 7)}`,
+        title: t.title || "Görev",
+        desc: t.desc || "",
+        attributeId: normalizeAttrId(t.attributeId || t.attr),
+        type: ["daily", "weekly", "epic"].includes(t.type) ? t.type : "daily",
+        xp: Math.max(1, Number(t.xp) || 10),
+        archived: Boolean(t.archived)
+      })) : base.questTemplates;
+
+      // Quest instances normalize (xpSnapshot ekle)
+      s.questInstances = Array.isArray(raw.questInstances) ? raw.questInstances.map(i => {
+        const tpl = s.questTemplates.find(t => t.id === i.templateId);
+        return {
+          ...i,
+          xpSnapshot: typeof i.xpSnapshot === "number" ? i.xpSnapshot : (tpl ? tpl.xp : 10)
+        };
+      }) : [];
+
+      // XP Transactions normalize
+      s.xpTransactions = Array.isArray(raw.xpTransactions) ? raw.xpTransactions.map(tx => {
+        const delta = typeof tx.delta === "number" ? tx.delta : (Number(tx.amount) || 0);
+        return {
+          id: tx.id || `tx_${Math.random().toString(36).slice(2, 7)}`,
+          sourceType: tx.sourceType || (String(tx.source || "").startsWith("Boss") ? "boss" : "quest"),
+          sourceId: tx.sourceId || tx.instanceId || "",
+          source: tx.source || "XP Hareketi",
+          attributeId: normalizeAttrId(tx.attributeId || tx.attr),
+          delta,
+          xpSnapshot: typeof tx.xpSnapshot === "number" ? tx.xpSnapshot : Math.abs(delta),
+          timestamp: tx.timestamp || new Date().toISOString(),
+          dateKey: tx.dateKey || getIstanbulDateKey(),
+          reversalOfId: tx.reversalOfId || tx.refTxId || null,
+          reversed: Boolean(tx.reversed)
+        };
+      }) : [];
+
+      // Boss normalize (default attributeId: 'irade')
+      s.bosses = Array.isArray(raw.bosses) ? raw.bosses.map(b => ({
+        id: b.id || `boss_${Math.random().toString(36).slice(2, 7)}`,
+        name: b.name || "Boss",
+        desc: b.desc || "",
+        diff: b.diff || "Orta",
+        attributeId: normalizeAttrId(b.attributeId || b.attr || "irade"),
+        rewardXp: Math.max(10, Number(b.rewardXp ?? b.rewardXP) || 50),
+        tasks: Array.isArray(b.tasks) ? b.tasks : [],
+        completed: Boolean(b.completed),
+        unlockedForEdit: Boolean(b.unlockedForEdit),
+        weekKey: b.weekKey || getIstanbulWeekKey()
+      })) : base.bosses;
+
+      // Weekly Reviews deduplicate by weekKey (en güncel kaydı tut)
+      const wrMap = new Map();
+      if (Array.isArray(raw.weeklyReviews)) {
+        raw.weeklyReviews.forEach(r => {
+          const wk = r.weekKey || getIstanbulWeekKey();
+          const prev = wrMap.get(wk);
+          if (!prev || (r.updatedAt || r.date || "") >= (prev.updatedAt || prev.date || "")) {
+            const normScores = {};
+            Object.keys(ATTR_META).forEach(k => {
+              normScores[k] = Number(r.scores?.[k] ?? (k === "finans" ? r.scores?.kariyer : undefined) ?? 5);
+            });
+            wrMap.set(wk, {
+              weekKey: wk,
+              date: r.date || getIstanbulDateKey(),
+              updatedAt: r.updatedAt || new Date().toISOString(),
+              scores: normScores,
+              did: r.did || "",
+              next: r.next || ""
+            });
+          }
+        });
+      }
+      s.weeklyReviews = Array.from(wrMap.values()).sort((a, b) => b.weekKey.localeCompare(a.weekKey));
+
+      s.rewards = Array.isArray(raw.rewards) ? raw.rewards : base.rewards;
+      s.journalEntries = Array.isArray(raw.journalEntries) ? raw.journalEntries : [];
+      s.lifeEvents = Array.isArray(raw.lifeEvents) ? raw.lifeEvents : base.lifeEvents;
+      s.userAchievements = raw.userAchievements && typeof raw.userAchievements === "object" ? raw.userAchievements : {};
+      s.settings = { ...base.settings, ...(raw.settings || {}) };
+      s.ui = { ...base.ui, ...(raw.ui || {}) };
+      s.character = { name: raw.character?.name || "BARIS", maxLevel: Math.max(1, Number(raw.character?.maxLevel) || 1) };
+      s.schemaVersion = SCHEMA_VERSION;
+      return s;
+    }
+
+    function normalizeAttrId(id) {
+      if (id === "kariyer") return "finans";
+      return ATTR_META[id] ? id : "irade";
+    }
+
+    function normalizeAttr(a) {
+      if (!a || typeof a !== "object") return { xp: 0, maxLevel: 1, completed: 0 };
+      return {
+        xp: Math.max(0, Number(a.xp) || 0),
+        maxLevel: Math.max(1, Number(a.maxLevel) || 1),
+        completed: Math.max(0, Number(a.completed) || 0)
+      };
+    }
+
+    function validateImportedBackup(data) {
+      if (!data || typeof data !== "object") return { ok: false, error: "JSON kök yapısı bir nesne olmalıdır." };
+      const requiredKeys = ["attributes", "questTemplates", "xpTransactions"];
+      for (const k of requiredKeys) {
+        if (!(k in data)) return { ok: false, error: `Eksik zorunlu alan: ${k}` };
+      }
+      if (typeof data.attributes !== "object" || Array.isArray(data.attributes)) {
+        return { ok: false, error: "attributes alanı geçersiz." };
+      }
+      if (!Array.isArray(data.questTemplates) || !Array.isArray(data.xpTransactions)) {
+        return { ok: false, error: "questTemplates ve xpTransactions dizi olmalıdır." };
+      }
+      for (const tx of data.xpTransactions) {
+        const val = typeof tx.delta === "number" ? tx.delta : tx.amount;
+        if (typeof val !== "number" || Number.isNaN(val)) {
+          return { ok: false, error: "XP hareketlerinde geçersiz sayısal değer bulundu." };
+        }
+      }
+      return { ok: true };
+    }
+
+    function loadState() {
+      const rawV2 = StorageAdapter.get(STORAGE_KEY);
+      if (rawV2) {
+        try { return migrateState(JSON.parse(rawV2)); } catch (e) { console.error(e); }
+      }
+      for (const key of LEGACY_KEYS) {
+        const rawOld = StorageAdapter.get(key);
+        if (rawOld) {
+          try {
+            const migrated = migrateState(JSON.parse(rawOld));
+            StorageAdapter.set(STORAGE_KEY, JSON.stringify(migrated));
+            return migrated;
+          } catch (e) { console.error(e); }
+        }
+      }
+      return createInitialState();
+    }
+
+    let state = loadState();
+    let toastTimer = null;
+    let confirmCallback = null;
+
+    function persistAndRender(targetState = state, msg = null) {
+      const ok = StorageAdapter.set(STORAGE_KEY, JSON.stringify(targetState));
+      if (!ok) {
+        showToast("Hata: Veri kaydedilemedi!");
+        return;
+      }
+      if (targetState.settings?.autoBackup) {
+        const now = new Date().toISOString();
+        targetState.settings.lastBackupAt = now;
+        StorageAdapter.set(AUTO_BACKUP_KEY, JSON.stringify({ backedUpAt: now, data: targetState }));
+      }
+      renderAll();
+      if (msg) showToast(msg);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("opacity-0", "-translate-y-2");
+      el.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add("opacity-0", "-translate-y-2");
+        el.classList.remove("opacity-100", "translate-y-0");
+      }, 2400);
+    }
+
+    function openConfirm(title, body, onOk) {
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmBody").textContent = body;
+      confirmCallback = onOk;
+      const modal = document.getElementById("confirmModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    document.getElementById("confirmCancel").onclick = () => {
+      document.getElementById("confirmModal").classList.add("hidden");
+      document.getElementById("confirmModal").classList.remove("flex");
+      confirmCallback = null;
+    };
+    document.getElementById("confirmOk").onclick = () => {
+      document.getElementById("confirmModal").classList.add("hidden");
+      document.getElementById("confirmModal").classList.remove("flex");
+      if (confirmCallback) confirmCallback();
+      confirmCallback = null;
+    };
+
+    function switchTab(tab) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      document.getElementById("panel-" + tab).classList.remove("hidden");
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle("text-rpgGold", active);
+        btn.classList.toggle("text-rpgMuted", !active);
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function getTotalCharacterXP(s = state) {
+      return Object.values(s.attributes).reduce((sum, a) => sum + Math.max(0, a.xp), 0);
+    }
+
+    function getPeriodKeyForType(type, date = new Date()) {
+      if (type === "daily") return getIstanbulDateKey(date);
+      if (type === "weekly") return getIstanbulWeekKey(date);
+      return "EPIC";
+    }
+
+    function getOrCreateInstance(s, template, date = new Date()) {
+      const periodKey = getPeriodKeyForType(template.type, date);
+      let inst = s.questInstances.find(i => i.templateId === template.id && i.periodKey === periodKey);
+      if (!inst) {
+        inst = { id: `qi_${template.id}_${periodKey}`, templateId: template.id, periodKey, completed: false, completedAt: null, xpSnapshot: null };
+        s.questInstances.push(inst);
+      }
+      return inst;
+    }
+
+    // Atomik Görev Tamamlama / Geri Alma (xpSnapshot sabitlenir, çift XP engellenir)
+    function applyQuestToggle(s, templateId, date = new Date()) {
+      const tpl = s.questTemplates.find(t => t.id === templateId);
+      if (!tpl) return { ok: false, reason: "Görev bulunamadı." };
+      const inst = getOrCreateInstance(s, tpl, date);
+      const attrObj = s.attributes[tpl.attributeId];
+      if (!attrObj) return { ok: false, reason: "Özellik bulunamadı." };
+      const nowIso = new Date().toISOString();
+      const dateKey = getIstanbulDateKey(date);
+
+      if (!inst.completed) {
+        // Çift XP kontrolü
+        const existingGrant = s.xpTransactions.find(tx =>
+          tx.sourceType === "quest" && tx.sourceId === inst.id && !tx.reversalOfId && !tx.reversed
+        );
+        if (existingGrant) return { ok: false, reason: "Bu görev örneği için XP zaten yazılmış." };
+
+        const xpSnap = Math.max(1, Number(tpl.xp) || 10);
+        inst.completed = true;
+        inst.completedAt = nowIso;
+        inst.xpSnapshot = xpSnap;
+
+        attrObj.xp += xpSnap;
+        attrObj.completed += 1;
+        attrObj.maxLevel = computeLevelProgress(attrObj.xp, attrObj.maxLevel).level;
+
+        s.xpTransactions.unshift({
+          id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          sourceType: "quest",
+          sourceId: inst.id,
+          source: tpl.title,
+          attributeId: tpl.attributeId,
+          delta: xpSnap,
+          xpSnapshot: xpSnap,
+          timestamp: nowIso,
+          dateKey,
+          reversalOfId: null,
+          reversed: false
+        });
+
+        const totalXP = getTotalCharacterXP(s);
+        const cProg = computeLevelProgress(totalXP, s.character.maxLevel);
+        const leveledUp = cProg.level > s.character.maxLevel;
+        s.character.maxLevel = cProg.level;
+        const newlyUnlocked = checkAchievements(s);
+        return { ok: true, action: "complete", xp: xpSnap, leveledUp, level: cProg.level, newlyUnlocked };
+      } else {
+        // Ters kayıt oluştur (xpSnapshot üzerinden)
+        const origTx = s.xpTransactions.find(tx =>
+          tx.sourceType === "quest" && tx.sourceId === inst.id && !tx.reversalOfId && !tx.reversed
+        );
+        inst.completed = false;
+        inst.completedAt = null;
+        if (origTx) {
+          const revAmount = typeof origTx.xpSnapshot === "number" ? origTx.xpSnapshot : Math.abs(origTx.delta);
+          origTx.reversed = true;
+          attrObj.xp = Math.max(0, attrObj.xp - revAmount);
+          attrObj.completed = Math.max(0, attrObj.completed - 1);
+          s.xpTransactions.unshift({
+            id: `tx_rev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            sourceType: "quest",
+            sourceId: inst.id,
+            source: `Geri Alındı: ${origTx.source}`,
+            attributeId: origTx.attributeId,
+            delta: -revAmount,
+            xpSnapshot: revAmount,
+            timestamp: nowIso,
+            dateKey,
+            reversalOfId: origTx.id,
+            reversed: false
+          });
+        }
+        return { ok: true, action: "undo" };
+      }
+    }
+
+    function toggleQuestInstance(templateId) {
+      const res = applyQuestToggle(state, templateId);
+      if (!res.ok) return showToast(res.reason);
+      if (res.action === "complete") {
+        if (res.leveledUp) persistAndRender(state, `SEVİYE ATLADIN! Artık Seviye ${res.level} · +${res.xp} XP`);
+        else if (res.newlyUnlocked?.length) persistAndRender(state, `Başarım Açıldı: ${res.newlyUnlocked[0]} · +${res.xp} XP`);
+        else persistAndRender(state, `+${res.xp} XP kazanıldı (XP sabitlendi)`);
+      } else {
+        persistAndRender(state, "Görev geri alındı (ters kayıt oluşturuldu)");
+      }
+    }
+
+    // Atomik Boss Tamamlama / Geri Alma (seçili özellik)
+    function applyBossComplete(s, bossId) {
+      const b = s.bosses.find(x => x.id === bossId);
+      if (!b) return { ok: false, reason: "Boss bulunamadı." };
+      const existingGrant = s.xpTransactions.find(tx =>
+        tx.sourceType === "boss" && tx.sourceId === b.id && !tx.reversalOfId && !tx.reversed
+      );
+      if (existingGrant || b.completed) return { ok: false, reason: "Bu Boss ödülü zaten verilmiş." };
+
+      const attrId = normalizeAttrId(b.attributeId);
+      const attrObj = s.attributes[attrId];
+      const xpSnap = Math.max(1, Number(b.rewardXp) || 50);
+      const nowIso = new Date().toISOString();
+
+      b.completed = true;
+      b.unlockedForEdit = false;
+      b.tasks.forEach(t => t.done = true);
+
+      attrObj.xp += xpSnap;
+      attrObj.maxLevel = computeLevelProgress(attrObj.xp, attrObj.maxLevel).level;
+
+      s.xpTransactions.unshift({
+        id: `tx_boss_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        sourceType: "boss",
+        sourceId: b.id,
+        source: `Boss Yenildi: ${b.name}`,
+        attributeId: attrId,
+        delta: xpSnap,
+        xpSnapshot: xpSnap,
+        timestamp: nowIso,
+        dateKey: getIstanbulDateKey(),
+        reversalOfId: null,
+        reversed: false
+      });
+
+      s.character.maxLevel = computeLevelProgress(getTotalCharacterXP(s), s.character.maxLevel).level;
+      checkAchievements(s);
+      return { ok: true, xp: xpSnap, attrName: ATTR_META[attrId].name };
+    }
+
+    function applyBossUndo(s, bossId) {
+      const b = s.bosses.find(x => x.id === bossId);
+      if (!b || !b.completed) return { ok: false, reason: "Geri alınacak tamamlanmış Boss yok." };
+      const origTx = s.xpTransactions.find(tx =>
+        tx.sourceType === "boss" && tx.sourceId === b.id && !tx.reversalOfId && !tx.reversed
+      );
+      const nowIso = new Date().toISOString();
+      if (origTx) {
+        const revAmount = typeof origTx.xpSnapshot === "number" ? origTx.xpSnapshot : Math.abs(origTx.delta);
+        const attrObj = s.attributes[normalizeAttrId(origTx.attributeId)];
+        origTx.reversed = true;
+        attrObj.xp = Math.max(0, attrObj.xp - revAmount);
+        s.xpTransactions.unshift({
+          id: `tx_boss_rev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          sourceType: "boss",
+          sourceId: b.id,
+          source: `Boss Geri Alındı: ${b.name}`,
+          attributeId: origTx.attributeId,
+          delta: -revAmount,
+          xpSnapshot: revAmount,
+          timestamp: nowIso,
+          dateKey: getIstanbulDateKey(),
+          reversalOfId: origTx.id,
+          reversed: false
+        });
+      }
+      b.completed = false;
+      b.unlockedForEdit = false;
+      if (b.tasks.length) b.tasks[b.tasks.length - 1].done = false;
+      return { ok: true };
+    }
+
+    function checkAchievements(s = state) {
+      const unlockedNames = [];
+      const totalDone = Object.values(s.attributes).reduce((sum, a) => sum + a.completed, 0);
+      ACHIEVEMENT_DEFS.forEach(def => {
+        if (s.userAchievements[def.id]) return;
+        const val = def.attr === "all" ? totalDone : s.attributes[def.attr].completed;
+        if (val >= def.target) {
+          s.userAchievements[def.id] = { unlockedAt: new Date().toISOString() };
+          unlockedNames.push(def.title);
+        }
+      });
+      return unlockedNames;
+    }
+
+    // Quest Modal
+    function openQuestModal(defaultType, editId = null) {
+      const modal = document.getElementById("questModal");
+      document.getElementById("qEditId").value = editId || "";
+      if (editId) {
+        const q = state.questTemplates.find(t => t.id === editId);
+        if (!q) return;
+        document.getElementById("questModalTitle").textContent = "Görevi Düzenle";
+        document.getElementById("qTitle").value = q.title;
+        document.getElementById("qDesc").value = q.desc || "";
+        document.getElementById("qAttr").value = q.attributeId;
+        document.getElementById("qType").value = q.type;
+        document.getElementById("qXP").value = q.xp;
+      } else {
+        document.getElementById("questModalTitle").textContent = "Yeni Görev Oluştur";
+        document.getElementById("qTitle").value = "";
+        document.getElementById("qDesc").value = "";
+        document.getElementById("qAttr").value = "irade";
+        document.getElementById("qType").value = defaultType || state.ui.questFilter || "daily";
+        document.getElementById("qXP").value = 15;
+      }
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+    function closeQuestModal() {
+      document.getElementById("questModal").classList.add("hidden");
+      document.getElementById("questModal").classList.remove("flex");
+    }
+    function setQuestXP(val) { document.getElementById("qXP").value = val; }
+
+    function handleSaveQuest(e) {
+      e.preventDefault();
+      const editId = document.getElementById("qEditId").value;
+      const title = document.getElementById("qTitle").value.trim();
+      const desc = document.getElementById("qDesc").value.trim();
+      const attributeId = document.getElementById("qAttr").value;
+      const type = document.getElementById("qType").value;
+      const xp = Math.max(1, parseInt(document.getElementById("qXP").value, 10) || 10);
+      if (!title) return;
+      if (editId) {
+        const q = state.questTemplates.find(t => t.id === editId);
+        if (q) Object.assign(q, { title, desc, attributeId, type, xp });
+        persistAndRender(state, "Görev güncellendi (geçmiş XP korunur)");
+      } else {
+        state.questTemplates.unshift({ id: `qt_${Date.now()}`, title, desc, attributeId, type, xp, archived: false });
+        state.ui.questFilter = type;
+        persistAndRender(state, "Yeni görev eklendi");
+      }
+      closeQuestModal();
+    }
+
+    function deleteQuest(id) {
+      openConfirm("Görevi Arşivle", "Bu görev aktif listeden kaldırılsın mı? Geçmiş XP kayıtların korunur.", () => {
+        const q = state.questTemplates.find(t => t.id === id);
+        if (q) q.archived = true;
+        persistAndRender(state, "Görev arşivlendi");
+      });
+    }
+
+    function setQuestFilter(type) {
+      state.ui.questFilter = type;
+      renderQuests();
+    }
+
+    // Boss Modal & Safe Actions
+    function openBossModal(editId = null) {
+      document.getElementById("bEditId").value = editId || "";
+      if (editId) {
+        const b = state.bosses.find(x => x.id === editId);
+        if (!b) return;
+        if (b.completed && !b.unlockedForEdit) {
+          return showToast("Tamamlanmış boss kilitli. Önce 'Güvenli Düzenleme' kilidini aç.");
+        }
+        document.getElementById("bossModalTitle").textContent = "Boss Düzenle";
+        document.getElementById("bName").value = b.name;
+        document.getElementById("bDesc").value = b.desc || "";
+        document.getElementById("bAttr").value = b.attributeId || "irade";
+        document.getElementById("bDiff").value = b.diff || "Orta";
+        document.getElementById("bXP").value = b.rewardXp || 50;
+        document.getElementById("bTasks").value = b.tasks.map(t => t.text).join("\n");
+      } else {
+        document.getElementById("bossModalTitle").textContent = "Yeni Boss Mücadelesi";
+        document.getElementById("bName").value = "";
+        document.getElementById("bDesc").value = "";
+        document.getElementById("bAttr").value = "irade";
+        document.getElementById("bDiff").value = "Orta";
+        document.getElementById("bXP").value = 50;
+        document.getElementById("bTasks").value = "";
+      }
+      document.getElementById("bossModal").classList.remove("hidden");
+      document.getElementById("bossModal").classList.add("flex");
+    }
+    function closeBossModal() {
+      document.getElementById("bossModal").classList.add("hidden");
+      document.getElementById("bossModal").classList.remove("flex");
+    }
+
+    function handleSaveBoss(e) {
+      e.preventDefault();
+      const editId = document.getElementById("bEditId").value;
+      const name = document.getElementById("bName").value.trim();
+      const desc = document.getElementById("bDesc").value.trim();
+      const attributeId = document.getElementById("bAttr").value;
+      const diff = document.getElementById("bDiff").value;
+      const rewardXp = Math.max(10, parseInt(document.getElementById("bXP").value, 10) || 50);
+      const rawTasks = document.getElementById("bTasks").value.split("\n").map(s => s.trim()).filter(Boolean);
+      const tasks = (rawTasks.length ? rawTasks : ["Haftalık mücadeleyi tamamla"]).map((text, idx) => ({
+        id: `bt_${Date.now()}_${idx}`, text, done: false
+      }));
+
+      if (editId) {
+        const b = state.bosses.find(x => x.id === editId);
+        if (b) Object.assign(b, { name, desc, attributeId, diff, rewardXp, tasks, unlockedForEdit: false });
+        persistAndRender(state, "Boss güncellendi");
+      } else {
+        state.bosses.unshift({
+          id: `boss_${Date.now()}`, name, desc, diff, attributeId, rewardXp, tasks, completed: false, unlockedForEdit: false, weekKey: getIstanbulWeekKey()
+        });
+        persistAndRender(state, `Yeni Boss eklendi (${ATTR_META[attributeId].name} +${rewardXp} XP)`);
+      }
+      closeBossModal();
+    }
+
+    function toggleBossTask(bossId, taskId) {
+      const b = state.bosses.find(x => x.id === bossId);
+      if (!b) return;
+      if (b.completed && !b.unlockedForEdit) {
+        return showToast("Tamamlanmış boss kilitli. Değiştirmek için kilidi aç veya geri al.");
+      }
+      const t = b.tasks.find(x => x.id === taskId);
+      if (!t) return;
+      t.done = !t.done;
+      if (!b.completed && b.tasks.every(x => x.done)) {
+        const res = applyBossComplete(state, b.id);
+        if (res.ok) return persistAndRender(state, `BOSS YENİLDİ: ${b.name}! ${res.attrName} +${res.xp} XP`);
+      }
+      persistAndRender(state);
+    }
+
+    function undoBossCompletion(bossId) {
+      openConfirm("Boss Tamamlamasını Geri Al", "Bu Boss için verilen XP ters kayıtla geri alınacak ve Boss yeniden açılacak. Onaylıyor musun?", () => {
+        const res = applyBossUndo(state, bossId);
+        if (res.ok) persistAndRender(state, "Boss geri alındı (ters kayıt oluşturuldu)");
+        else showToast(res.reason);
+      });
+    }
+
+    function unlockBossEdit(bossId) {
+      openConfirm("Güvenli Düzenleme Kilidini Aç", "Tamamlanmış bir Boss kaydını düzenlemek üzeresin. Geçmiş XP kaydı değişmez. Devam edilsin mi?", () => {
+        const b = state.bosses.find(x => x.id === bossId);
+        if (b) b.unlockedForEdit = true;
+        persistAndRender(state, "Düzenleme kilidi açıldı");
+      });
+    }
+
+    // Kişisel Ödüller
+    function openRewardModal() {
+      document.getElementById("rTitle").value = "";
+      document.getElementById("rThreshold").value = Math.max(100, getTotalCharacterXP() + 50);
+      document.getElementById("rewardModal").classList.remove("hidden");
+      document.getElementById("rewardModal").classList.add("flex");
+    }
+    function closeRewardModal() {
+      document.getElementById("rewardModal").classList.add("hidden");
+      document.getElementById("rewardModal").classList.remove("flex");
+    }
+    function handleSaveReward(e) {
+      e.preventDefault();
+      const title = document.getElementById("rTitle").value.trim();
+      const thresholdXp = Math.max(10, parseInt(document.getElementById("rThreshold").value, 10) || 100);
+      if (!title) return;
+      state.rewards.push({ id: `rw_${Date.now()}`, title, thresholdXp, claimedAt: null });
+      closeRewardModal();
+      persistAndRender(state, "Kişisel ödül eklendi");
+    }
+    function claimReward(id) {
+      const r = state.rewards.find(x => x.id === id);
+      if (!r || r.claimedAt) return;
+      if (getTotalCharacterXP() < r.thresholdXp) return showToast("Bu ödül için henüz yeterli XP yok.");
+      r.claimedAt = new Date().toISOString();
+      persistAndRender(state, `Ödül alındı: ${r.title}`);
+    }
+
+    // Haftalık Değerlendirme (Haftada Tek Kayıt + Güncelleme)
+    function upsertWeeklyReview(s, weekKey, scores, did, next) {
+      const existing = s.weeklyReviews.find(r => r.weekKey === weekKey);
+      const nowIso = new Date().toISOString();
+      if (existing) {
+        existing.scores = { ...scores };
+        existing.did = did;
+        existing.next = next;
+        existing.updatedAt = nowIso;
+        return { updated: true };
+      } else {
+        s.weeklyReviews.unshift({ weekKey, date: getIstanbulDateKey(), updatedAt: nowIso, scores: { ...scores }, did, next });
+        s.weeklyReviews.sort((a, b) => b.weekKey.localeCompare(a.weekKey));
+        return { updated: false };
+      }
+    }
+
+    function saveWeeklyReview() {
+      const scores = {};
+      Object.keys(ATTR_META).forEach(k => {
+        scores[k] = parseInt(document.getElementById(`bal_${k}`).value, 10) || 5;
+      });
+      const did = document.getElementById("revDid").value.trim();
+      const next = document.getElementById("revNext").value.trim();
+      const wk = getIstanbulWeekKey();
+      const res = upsertWeeklyReview(state, wk, scores, did, next);
+      persistAndRender(state, res.updated ? `${wk} değerlendirmesi güncellendi` : `${wk} değerlendirmesi kaydedildi`);
+    }
+
+    function addJournalEntry() {
+      const inp = document.getElementById("journalInput");
+      const text = inp.value.trim();
+      if (!text) return;
+      state.journalEntries.unshift({ id: `j_${Date.now()}`, text, timestamp: new Date().toISOString() });
+      inp.value = "";
+      persistAndRender(state, "Günlük not kaydedildi");
+    }
+
+    function addLifeEvent() {
+      const inp = document.getElementById("eventInput");
+      const text = inp.value.trim();
+      if (!text) return;
+      state.lifeEvents.unshift({ id: `le_${Date.now()}`, text, date: getIstanbulDateKey() });
+      inp.value = "";
+      persistAndRender(state, "Dönüm noktası eklendi");
+    }
+
+    function setTimelineRange(days) {
+      state.ui.timelineRange = days;
+      renderStatistics();
+    }
+
+    function toggleAutoBackup(enabled) {
+      state.settings.autoBackup = Boolean(enabled);
+      persistAndRender(state, enabled ? "Otomatik yedekleme açıldı" : "Otomatik yedekleme kapatıldı");
+    }
+
+    // Dışa Aktarma & Doğrulamalı Geri Yükleme
+    function exportJSON() {
+      const json = StorageAdapter.export(state);
+      downloadFile(`baris-life-rpg-v2-${getIstanbulDateKey()}.json`, json, "application/json");
+      showToast("JSON yedeği indirildi");
+    }
+
+    function exportCSV() {
+      const rows = ["Tarih,Tur,Kaynak,Ozellik,DeltaXP,XPSnapshot,TersKayitOf"];
+      state.xpTransactions.forEach(tx => {
+        rows.push(`"${tx.dateKey}","${tx.sourceType}","${tx.source.replace(/"/g, '""')}","${ATTR_META[tx.attributeId]?.name || tx.attributeId}",${tx.delta},${tx.xpSnapshot},"${tx.reversalOfId || ''}"`);
+      });
+      downloadFile(`baris-life-rpg-xp-${getIstanbulDateKey()}.csv`, rows.join("\n"), "text/csv;charset=utf-8;");
+      showToast("CSV hareket dökümü indirildi");
+    }
+
+    function importJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = StorageAdapter.import(reader.result);
+          const check = validateImportedBackup(parsed);
+          if (!check.ok) {
+            return showToast(`Yedek hatası: ${check.error}`);
+          }
+          state = migrateState(parsed);
+          persistAndRender(state, "Yedek doğrulandı ve v2 sürümüne taşınarak yüklendi");
+        } catch (err) {
+          showToast("Geçersiz JSON dosyası. Sözdizimini kontrol et.");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    function confirmResetAll() {
+      openConfirm("Tüm Verileri Sıfırla", "Karakter seviyesi, XP, görevler ve günlük notlar sıfırlanacak. Emin misin?", () => {
+        state = createInitialState();
+        persistAndRender(state, "Tüm veriler sıfırlandı");
+      });
+    }
+
+    function downloadFile(name, content, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // BUILT-IN SELF-TEST SUITE (Bellek içi izole testler)
+    function runSelfTests() {
+      const results = [];
+      const assert = (name, cond, detail) => results.push({ name, ok: Boolean(cond), detail });
+
+      try {
+        // Test 1: Görev tamamlama ve geri alma (ters kayıt) + xpSnapshot
+        const s1 = createInitialState();
+        const r1 = applyQuestToggle(s1, "qt_ing");
+        s1.questTemplates.find(t => t.id === "qt_ing").xp = 99; // Şablon değişti
+        const r1Undo = applyQuestToggle(s1, "qt_ing");
+        assert("1. Görev tamamlama, xpSnapshot ve ters kayıt", r1.ok && r1Undo.ok && s1.attributes.zihin.xp === 0 && s1.xpTransactions.length === 2 && s1.xpTransactions[0].xpSnapshot === 15, "Şablon XP'si 99 olsa bile 15 XP sabitlendi ve geri alındı.");
+
+        // Test 2: Çift XP yazma engeli
+        const s2 = createInitialState();
+        applyQuestToggle(s2, "qt_tel");
+        const tplTel = s2.questTemplates.find(t => t.id === "qt_tel");
+        const instTel = getOrCreateInstance(s2, tplTel);
+        instTel.completed = false; // Yapay olarak tekrar aç
+        const dupRes = applyQuestToggle(s2, "qt_tel");
+        assert("2. XP çift yazma engeli", !dupRes.ok && s2.attributes.irade.xp === 15, "Aynı görev örneğine ikinci kez XP yazılması engellendi.");
+
+        // Test 3: Seviye atlama formülü (100 + 50*(L-1))
+        const p1 = computeLevelProgress(100);
+        const p2 = computeLevelProgress(250);
+        const pKeep = computeLevelProgress(0, 3);
+        assert("3. Seviye atlama formülü", p1.level === 2 && p2.level === 3 && pKeep.level === 3, "Lv.1→2 (100 XP), Lv.2→3 (150 XP), seviye düşmez.");
+
+        // Test 4: Boss tamamlama (seçili özellik) ve geri alma
+        const s4 = createInitialState();
+        const bRes = applyBossComplete(s4, "boss_konfor"); // attributeId: finans
+        const bUndo = applyBossUndo(s4, "boss_konfor");
+        assert("4. Boss (seçili özellik) ve geri alma", bRes.ok && bUndo.ok && s4.attributes.finans.xp === 0 && s4.xpTransactions[0].reversalOfId, "Ödül finans özelliğine yazıldı ve ters kayıtla geri alındı.");
+
+        // Test 5: Haftalık görevlerin yeni haftada yenilenmesi
+        const s5 = createInitialState();
+        const wTpl = s5.questTemplates.find(t => t.type === "weekly");
+        applyQuestToggle(s5, wTpl.id, new Date("2026-12-21T10:00:00Z"));
+        const nextWeekInst = getOrCreateInstance(s5, wTpl, new Date("2026-12-28T10:00:00Z"));
+        assert("5. Haftalık görev yeni haftada yenilenmesi", nextWeekInst.completed === false, "Yeni ISO haftasında yeni görev örneği açıldı.");
+
+        // Test 6: Haftalık değerlendirme tek kayıt / güncelleme
+        const s6 = createInitialState();
+        upsertWeeklyReview(s6, "2026-W52", { iman: 6, fizik: 6, zihin: 6, finans: 6, irade: 6, aile: 6 }, "İlk", "Devam");
+        upsertWeeklyReview(s6, "2026-W52", { iman: 8, fizik: 8, zihin: 8, finans: 8, irade: 8, aile: 8 }, "Güncel", "Hedef");
+        assert("6. Haftalık değerlendirme tek kayıt", s6.weeklyReviews.length === 1 && s6.weeklyReviews[0].did === "Güncel", "Aynı hafta yeni kayıt açılmadı, mevcut güncellendi.");
+
+        // Test 7: JSON dışa aktarma & doğrulamalı geri yükleme
+        const s7 = createInitialState();
+        const exported = StorageAdapter.export(s7);
+        const valid = validateImportedBackup(JSON.parse(exported));
+        const invalid = validateImportedBackup({ foo: "bar" });
+        assert("7. JSON doğrulamalı yedekleme", valid.ok && !invalid.ok, "Geçerli yedek kabul, bozuk yedek reddedildi.");
+
+        // Test 8: Eski (v1) verinin v2'ye taşınması
+        const legacyV1 = {
+          attributes: { kariyer: { xp: 40, maxLevel: 1, completed: 2 } },
+          questTemplates: [{ id: "q1", title: "Eski Görev", attr: "kariyer", type: "daily", xp: 10 }],
+          xpTransactions: [{ id: "t1", source: "Eski", attr: "kariyer", amount: 10, dateKey: "2026-12-20" }],
+          bosses: [{ id: "b1", name: "Eski Boss", rewardXP: 50, tasks: [] }],
+          weeklyReviews: [{ weekKey: "2026-W50", scores: { kariyer: 7 }, did: "A" }, { weekKey: "2026-W50", scores: { kariyer: 9 }, did: "B" }]
+        };
+        const mig = migrateState(legacyV1);
+        assert("8. v1 -> v2 veri taşıma (migration)", mig.schemaVersion === 2 && mig.attributes.finans.xp === 40 && mig.bosses[0].attributeId === "irade" && mig.weeklyReviews.length === 1, "Eski XP korundu, kariyer→finans ve Boss varsayılanı taşındı.");
+      } catch (err) {
+        assert("Genel test hatası", false, err.message);
+      }
+
+      document.getElementById("selfTestResults").innerHTML = results.map(r => `
+        <div class="flex items-start justify-between gap-2 bg-rpgSec card-border rounded-lg px-2.5 py-2 text-[11px]">
+          <div>
+            <div class="font-bold text-rpgText">${r.name}</div>
+            <div class="text-[10px] text-rpgMuted">${r.detail}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded font-extrabold text-[10px] shrink-0 ${r.ok ? 'bg-rpgSuccess/15 text-rpgSuccess' : 'bg-rpgErr/15 text-rpgErr'}">${r.ok ? 'PASS' : 'FAIL'}</span>
+        </div>`).join("");
+      showToast(`${results.filter(r => r.ok).length} / ${results.length} test başarılı`);
+    }
+
+    // RENDER FONKSİYONLARI
+    function renderAll() {
+      document.getElementById("headerDate").textContent = formatTRDate();
+      const totalXP = getTotalCharacterXP();
+      const cProg = computeLevelProgress(totalXP, state.character.maxLevel);
+      document.getElementById("headerLevelBadge").textContent = `SEVİYE ${cProg.level}`;
+
+      renderDashboard(totalXP, cProg);
+      renderCharacter(totalXP, cProg);
+      renderQuests();
+      renderAchievementsAndBosses();
+      renderStatistics();
+    }
+
+    function renderDashboard(totalXP, cProg) {
+      const last7Keys = getLastNDaysKeys(7);
+      const weekXP = state.xpTransactions.filter(tx => last7Keys.includes(tx.dateKey)).reduce((s, tx) => s + tx.delta, 0);
+      const gear = getCurrentGear(cProg.level);
+
+      document.getElementById("dashAvatar").innerHTML = renderAvatarSVG(cProg.level, "md");
+      document.getElementById("dashGearLabel").textContent = gear.name;
+      document.getElementById("dashWeeklyXP").textContent = `7G: ${weekXP >= 0 ? "+" : ""}${weekXP} XP`;
+      document.getElementById("dashXPText").textContent = `${cProg.currentXP} / ${cProg.requiredXP} XP · Toplam ${totalXP} XP`;
+      document.getElementById("dashXPBar").style.width = `${cProg.pct}%`;
+      document.getElementById("dashNextLvl").textContent = Math.max(0, cProg.requiredXP - cProg.currentXP);
+      document.getElementById("dashCompletedTotal").textContent = Object.values(state.attributes).reduce((s, a) => s + a.completed, 0);
+
+      document.getElementById("dashAttrGrid").innerHTML = Object.entries(ATTR_META).map(([key, meta]) => {
+        const a = state.attributes[key];
+        const p = computeLevelProgress(a.xp, a.maxLevel);
+        return `
+          <div class="bg-rpgCard card-border rounded-xl p-3">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold text-rpgText truncate"><span class="text-rpgGold mr-1">${meta.icon}</span>${meta.name}</span>
+              <span class="text-[10px] font-extrabold text-rpgGoldMuted">LV.${p.level}</span>
+            </div>
+            <div class="w-full h-1.5 bg-rpgBg rounded-full overflow-hidden mb-1.5">
+              <div class="bar-fill h-full bg-rpgGold rounded-full" style="width:${p.pct}%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] text-rpgMuted">
+              <span>${p.currentXP}/${p.requiredXP} XP</span>
+              <span>${a.completed} görev</span>
+            </div>
+          </div>`;
+      }).join("");
+
+      const dailyTemplates = state.questTemplates.filter(t => t.type === "daily" && !t.archived);
+      let dailyDone = 0;
+      const listHtml = dailyTemplates.map(tpl => {
+        const inst = getOrCreateInstance(state, tpl);
+        if (inst.completed) dailyDone += 1;
+        return renderQuestRow(tpl, inst, false);
+      }).join("");
+      document.getElementById("dashDailyQuests").innerHTML = listHtml || `<div class="text-xs text-rpgMuted text-center py-3">Henüz günlük görev yok.</div>`;
+      document.getElementById("dashDailyRate").textContent = `${dailyTemplates.length ? Math.round((dailyDone / dailyTemplates.length) * 100) : 0}%`;
+
+      const activeBoss = state.bosses.find(b => !b.completed) || state.bosses[0];
+      const bossCard = document.getElementById("dashActiveBossCard");
+      if (activeBoss) {
+        const doneT = activeBoss.tasks.filter(t => t.done).length;
+        const pct = activeBoss.tasks.length ? Math.round((doneT / activeBoss.tasks.length) * 100) : 0;
+        bossCard.innerHTML = `
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-rpgErr">Aktif Boss Mücadelesi</span>
+            <span class="text-[10px] font-bold text-rpgGold">${ATTR_META[activeBoss.attributeId]?.name || 'İrade'} +${activeBoss.rewardXp} XP</span>
+          </div>
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="text-sm font-bold text-rpgText">${activeBoss.name}</h3>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-rpgSec text-rpgMuted">${activeBoss.diff}</span>
+          </div>
+          <div class="w-full h-2 bg-rpgBg rounded-full overflow-hidden my-2">
+            <div class="bar-fill h-full ${activeBoss.completed ? 'bg-rpgSuccess' : 'bg-rpgErr'} rounded-full" style="width:${activeBoss.completed ? 100 : 100 - pct}%"></div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-rpgMuted">
+            <span>Alt görev: ${doneT} / ${activeBoss.tasks.length}</span>
+            <button onclick="switchTab('achievements')" class="text-rpgGold font-semibold">Mücadeleye Git →</button>
+          </div>`;
+      }
+
+      const unlocked = ACHIEVEMENT_DEFS.filter(d => state.userAchievements[d.id]).slice(0, 3);
+      document.getElementById("dashRecentAchievements").innerHTML = unlocked.length
+        ? unlocked.map(d => `<div class="flex items-center justify-between bg-rpgSec card-border rounded-xl px-3 py-2"><span class="text-xs font-bold text-rpgGold">★ ${d.title}</span><span class="text-[10px] text-rpgMuted">${d.desc}</span></div>`).join("")
+        : `<div class="text-xs text-rpgMuted py-1">Görevleri tamamladıkça rozetlerin burada açılacak.</div>`;
+    }
+
+    function renderCharacter(totalXP, cProg) {
+      document.getElementById("charAvatar").innerHTML = renderAvatarSVG(cProg.level, "lg");
+      document.getElementById("charLevel").textContent = cProg.level;
+      document.getElementById("charTotalXP").textContent = totalXP;
+      document.getElementById("charDoneCount").textContent = Object.values(state.attributes).reduce((s, a) => s + a.completed, 0);
+
+      document.getElementById("gearList").innerHTML = GEAR_TIERS.map(g => {
+        const unlocked = cProg.level >= g.minLevel;
+        return `
+          <div class="p-2.5 rounded-xl bg-rpgSec border ${unlocked ? 'gold-border' : 'border-white/5 opacity-60'}">
+            <div class="flex items-center justify-between text-[11px] font-bold ${unlocked ? 'text-rpgGold' : 'text-rpgMuted'}">
+              <span>${g.name}</span><span>Lv.${g.minLevel}</span>
+            </div>
+            <div class="text-[10px] text-rpgMuted mt-0.5">${g.desc}</div>
+          </div>`;
+      }).join("");
+
+      document.getElementById("rewardsList").innerHTML = state.rewards.length
+        ? state.rewards.map(r => {
+            const canClaim = totalXP >= r.thresholdXp && !r.claimedAt;
+            return `
+              <div class="flex items-center justify-between gap-2 bg-rpgSec card-border rounded-xl px-3 py-2.5">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-rpgText truncate">${r.title}</div>
+                  <div class="text-[10px] text-rpgMuted">Eşik: ${r.thresholdXp} XP${r.claimedAt ? ' · Alındı' : ''}</div>
+                </div>
+                ${r.claimedAt
+                  ? `<span class="text-[10px] font-bold text-rpgSuccess px-2 py-1 rounded bg-rpgSuccess/10">✓ Alındı</span>`
+                  : `<button onclick="claimReward('${r.id}')" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold ${canClaim ? 'bg-rpgGold text-black' : 'bg-rpgBg text-rpgMuted'}">${canClaim ? 'Talep Et' : 'Kilitli'}</button>`}
+              </div>`;
+          }).join("")
+        : `<div class="text-xs text-rpgMuted text-center py-2">Henüz kişisel ödül eklenmedi.</div>`;
+
+      document.getElementById("charAttrList").innerHTML = Object.entries(ATTR_META).map(([key, meta]) => {
+        const a = state.attributes[key];
+        const p = computeLevelProgress(a.xp, a.maxLevel);
+        return `
+          <div class="bg-rpgSec card-border rounded-xl p-3">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-sm font-bold text-rpgText"><span class="text-rpgGold mr-1.5">${meta.icon}</span>${meta.name}</span>
+              <span class="text-xs font-extrabold text-rpgGold">LV. ${p.level}</span>
+            </div>
+            <p class="text-[11px] text-rpgMuted mb-2">${meta.desc}</p>
+            <div class="w-full h-2 bg-rpgBg rounded-full overflow-hidden mb-1.5">
+              <div class="bar-fill h-full bg-gradient-to-r from-rpgGoldMuted to-rpgGold rounded-full" style="width:${p.pct}%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] text-rpgMuted">
+              <span>${p.currentXP} / ${p.requiredXP} XP (Toplam ${a.xp})</span>
+              <span>${a.completed} tamamlandı</span>
+            </div>
+          </div>`;
+      }).join("");
+
+      const ledger = state.xpTransactions.slice(0, 20);
+      document.getElementById("xpLedgerList").innerHTML = ledger.length
+        ? ledger.map(tx => `
+          <div class="flex items-center justify-between gap-2 bg-rpgSec card-border rounded-xl px-3 py-2">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-rpgText truncate">${tx.source}</div>
+              <div class="text-[10px] text-rpgMuted">${tx.sourceType.toUpperCase()} · ${ATTR_META[tx.attributeId]?.name || tx.attributeId} · ${formatTRDateTime(tx.timestamp)}</div>
+            </div>
+            <span class="text-xs font-extrabold shrink-0 ${tx.delta >= 0 ? 'text-rpgSuccess' : 'text-rpgWarn'}">${tx.delta >= 0 ? '+' : ''}${tx.delta} XP</span>
+          </div>`).join("")
+        : `<div class="text-xs text-rpgMuted text-center py-3">Henüz XP hareketi yok.</div>`;
+    }
+
+    function renderQuestRow(tpl, inst, showActions = true) {
+      const attrName = ATTR_META[tpl.attributeId]?.name || tpl.attributeId;
+      const shownXP = inst.completed && typeof inst.xpSnapshot === "number" ? inst.xpSnapshot : tpl.xp;
+      return `
+        <div class="flex items-center gap-2.5 p-3 rounded-xl border transition ${inst.completed ? 'bg-rpgSuccess/10 border-rpgSuccess/35' : 'bg-rpgSec card-border'}">
+          <button onclick="toggleQuestInstance('${tpl.id}')" class="w-6 h-6 rounded-lg shrink-0 flex items-center justify-center border-2 text-xs font-extrabold transition ${inst.completed ? 'bg-rpgSuccess border-rpgSuccess text-black' : 'border-zinc-500 text-transparent hover:border-rpgGold'}">✓</button>
+          <div onclick="toggleQuestInstance('${tpl.id}')" class="flex-1 min-w-0 cursor-pointer">
+            <div class="text-xs font-bold truncate ${inst.completed ? 'line-through text-zinc-400' : 'text-rpgText'}">${tpl.title}</div>
+            <div class="text-[10px] text-rpgMuted truncate">${attrName}${tpl.desc ? ' · ' + tpl.desc : ''}${inst.completed ? ' · Sabitlendi' : ''}</div>
+          </div>
+          <span class="px-2 py-1 rounded-lg bg-rpgBg gold-border text-[10px] font-extrabold text-rpgGold shrink-0">+${shownXP}</span>
+          ${showActions ? `
+            <button onclick="openQuestModal('${tpl.type}', '${tpl.id}')" class="text-rpgMuted hover:text-rpgGold text-xs px-1" title="Düzenle">✎</button>
+            <button onclick="deleteQuest('${tpl.id}')" class="text-rpgMuted hover:text-rpgErr text-xs px-1" title="Arşivle">✕</button>
+          ` : ''}
+        </div>`;
+    }
+
+    function renderQuests() {
+      const f = state.ui.questFilter || "daily";
+      document.querySelectorAll(".qfilter-btn").forEach(btn => {
+        const active = btn.dataset.qfilter === f;
+        btn.classList.toggle("bg-rpgSec", active);
+        btn.classList.toggle("text-rpgGold", active);
+        btn.classList.toggle("text-rpgMuted", !active);
+      });
+      const list = state.questTemplates.filter(t => t.type === f && !t.archived);
+      document.getElementById("questsListContainer").innerHTML = list.length
+        ? list.map(tpl => renderQuestRow(tpl, getOrCreateInstance(state, tpl), true)).join("")
+        : `<div class="bg-rpgCard card-border rounded-2xl p-6 text-center text-xs text-rpgMuted">Bu kategoride aktif görev yok.</div>`;
+    }
+
+    function renderAchievementsAndBosses() {
+      const totalDone = Object.values(state.attributes).reduce((s, a) => s + a.completed, 0);
+      let unlockedCount = 0;
+      document.getElementById("achievementsList").innerHTML = ACHIEVEMENT_DEFS.map(def => {
+        const u = state.userAchievements[def.id];
+        if (u) unlockedCount += 1;
+        const val = def.attr === "all" ? totalDone : state.attributes[def.attr].completed;
+        const pct = Math.min(100, Math.round((val / def.target) * 100));
+        return `
+          <div class="p-3 rounded-xl bg-rpgSec border ${u ? 'gold-border' : 'border-white/5'}">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <div class="text-xs font-bold ${u ? 'text-rpgGold' : 'text-rpgText'}">${u ? '★ ' : '☆ '}${def.title}</div>
+              <span class="text-[10px] font-bold ${u ? 'text-rpgSuccess' : 'text-rpgMuted'}">${u ? 'Açıldı' : `${val}/${def.target}`}</span>
+            </div>
+            <div class="text-[11px] text-rpgMuted mb-2">${def.desc}</div>
+            <div class="w-full h-1.5 bg-rpgBg rounded-full overflow-hidden"><div class="bar-fill h-full ${u ? 'bg-rpgGold' : 'bg-zinc-600'} rounded-full" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join("");
+      document.getElementById("achSummary").textContent = `${unlockedCount} / ${ACHIEVEMENT_DEFS.length} Açık`;
+
+      document.getElementById("bossList").innerHTML = state.bosses.map(b => {
+        const doneT = b.tasks.filter(t => t.done).length;
+        const hpPct = b.tasks.length ? Math.round(((b.tasks.length - doneT) / b.tasks.length) * 100) : 0;
+        const locked = b.completed && !b.unlockedForEdit;
+        return `
+          <div class="p-3.5 rounded-xl bg-rpgSec border ${b.completed ? 'border-rpgSuccess/40' : 'border-white/5'}">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <strong class="text-sm font-bold text-rpgText">${b.name}${locked ? ' <span class="text-[10px] text-rpgGoldMuted">🔒</span>' : ''}</strong>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rpgBg text-rpgGold">${ATTR_META[b.attributeId]?.name || 'İrade'} · +${b.rewardXp} XP</span>
+            </div>
+            <p class="text-[11px] text-rpgMuted mb-2.5">${b.desc || ''} · Zorluk: ${b.diff}</p>
+            <div class="w-full h-2 bg-rpgBg rounded-full overflow-hidden mb-3">
+              <div class="bar-fill h-full ${b.completed ? 'bg-rpgSuccess' : 'bg-rpgErr'} rounded-full" style="width:${b.completed ? 100 : hpPct}%"></div>
+            </div>
+            <div class="space-y-1.5 mb-2.5">
+              ${b.tasks.map(t => `
+                <button onclick="toggleBossTask('${b.id}','${t.id}')" class="w-full flex items-center gap-2 text-left text-xs px-2.5 py-2 rounded-lg bg-rpgBg/70 ${locked ? 'opacity-70 cursor-not-allowed' : 'hover:bg-rpgBg'} transition">
+                  <span class="w-4 h-4 rounded border flex items-center justify-center text-[10px] font-bold shrink-0 ${t.done ? 'bg-rpgSuccess border-rpgSuccess text-black' : 'border-zinc-500 text-transparent'}">✓</span>
+                  <span class="${t.done ? 'line-through text-zinc-400' : 'text-rpgText'}">${t.text}</span>
+                </button>`).join("")}
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${b.completed
+                ? `<button onclick="undoBossCompletion('${b.id}')" class="flex-1 py-2 rounded-lg bg-rpgWarn/15 border border-rpgWarn/35 text-[11px] font-bold text-rpgWarn">Geri Al (Ters Kayıt)</button>
+                   ${locked ? `<button onclick="unlockBossEdit('${b.id}')" class="px-3 py-2 rounded-lg bg-rpgBg card-border text-[11px] font-bold text-rpgMuted">Kilidi Aç</button>` : `<button onclick="openBossModal('${b.id}')" class="px-3 py-2 rounded-lg bg-rpgBg gold-border text-[11px] font-bold text-rpgGold">Düzenle</button>`}`
+                : `<button onclick="openBossModal('${b.id}')" class="px-3 py-1.5 rounded-lg bg-rpgBg card-border text-[11px] font-semibold text-rpgMuted">Düzenle</button>`}
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function getLastNDaysKeys(n) {
+      const keys = [];
+      const now = new Date();
+      for (let i = n - 1; i >= 0; i--) keys.push(getIstanbulDateKey(new Date(now.getTime() - i * 86400000)));
+      return keys;
+    }
+
+    function renderStatistics() {
+      // Son 7 Gün Grafik
+      const last7 = getLastNDaysKeys(7);
+      const dayTotals = last7.map(k => ({
+        label: k.slice(8, 10) + "." + k.slice(5, 7),
+        xp: Math.max(0, state.xpTransactions.filter(tx => tx.dateKey === k).reduce((s, tx) => s + tx.delta, 0))
+      }));
+      const maxXP = Math.max(20, ...dayTotals.map(d => d.xp));
+      document.getElementById("statWeekTotal").textContent = `+${dayTotals.reduce((s, d) => s + d.xp, 0)} XP`;
+      document.getElementById("weeklyBarChart").innerHTML = dayTotals.map(d => {
+        const hPct = Math.max(6, Math.round((d.xp / maxXP) * 100));
+        return `
+          <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+            <span class="text-[9px] font-bold text-rpgGoldMuted">${d.xp || ''}</span>
+            <div class="w-full bg-rpgBg rounded-t-lg overflow-hidden flex items-end" style="height: 82%">
+              <div class="bar-fill w-full bg-gradient-to-t from-rpgGoldMuted to-rpgGold rounded-t-lg" style="height:${d.xp ? hPct : 4}%"></div>
+            </div>
+            <span class="text-[9px] text-rpgMuted">${d.label}</span>
+          </div>`;
+      }).join("");
+
+      // Görev Geçmişi Takvimi (Bu Ay)
+      const nowKey = getIstanbulDateKey();
+      const [yy, mm] = nowKey.split("-").map(Number);
+      document.getElementById("calMonthLabel").textContent = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric" }).format(new Date(yy, mm - 1, 1));
+      const firstDay = new Date(yy, mm - 1, 1);
+      const offset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(yy, mm, 0).getDate();
+      const countByDay = {};
+      state.xpTransactions.forEach(tx => {
+        if (!tx.reversalOfId && !tx.reversed && tx.sourceType === "quest") {
+          countByDay[tx.dateKey] = (countByDay[tx.dateKey] || 0) + 1;
+        }
+      });
+      let calHtml = "";
+      for (let i = 0; i < offset; i++) calHtml += `<div></div>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dk = `${yy}-${String(mm).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const cnt = countByDay[dk] || 0;
+        const bg = cnt === 0 ? "bg-rpgSec text-rpgMuted" : (cnt <= 2 ? "bg-rpgGoldMuted/40 text-rpgText" : "bg-rpgGold text-black font-extrabold");
+        calHtml += `<div title="${dk}: ${cnt} görev" class="h-8 rounded-lg ${bg} flex items-center justify-center text-[11px] ${dk === nowKey ? 'ring-1 ring-white' : ''}">${d}</div>`;
+      }
+      document.getElementById("questCalendarGrid").innerHTML = calHtml;
+
+      // 30 / 90 / 365G Karşılaştırma
+      const range = state.ui.timelineRange || 30;
+      document.querySelectorAll(".trange-btn").forEach(b => {
+        const active = Number(b.dataset.trange) === range;
+        b.classList.toggle("bg-rpgSec", active);
+        b.classList.toggle("text-rpgGold", active);
+        b.classList.toggle("text-rpgMuted", !active);
+      });
+      const rKeys = new Set(getLastNDaysKeys(range));
+      const rTxs = state.xpTransactions.filter(tx => rKeys.has(tx.dateKey));
+      const rXP = rTxs.reduce((s, tx) => s + tx.delta, 0);
+      const rCount = rTxs.filter(tx => !tx.reversalOfId && !tx.reversed).length;
+      document.getElementById("timelineSummary").innerHTML = `
+        <div class="bg-rpgSec rounded-xl p-2 card-border"><div class="text-sm font-extrabold text-rpgGold">${rXP}</div><div class="text-[10px] text-rpgMuted">${range}G Net XP</div></div>
+        <div class="bg-rpgSec rounded-xl p-2 card-border"><div class="text-sm font-extrabold text-rpgText">${rCount}</div><div class="text-[10px] text-rpgMuted">Tamamlanan</div></div>
+        <div class="bg-rpgSec rounded-xl p-2 card-border"><div class="text-sm font-extrabold text-rpgSuccess">${Math.round(rXP / range)}</div><div class="text-[10px] text-rpgMuted">Günlük Ort.</div></div>`;
+
+      const attrSumPeriod = {};
+      Object.keys(ATTR_META).forEach(k => attrSumPeriod[k] = 0);
+      rTxs.forEach(tx => { attrSumPeriod[tx.attributeId] = (attrSumPeriod[tx.attributeId] || 0) + tx.delta; });
+      const totalPos = Math.max(1, Object.values(attrSumPeriod).reduce((s, v) => s + Math.max(0, v), 0));
+      document.getElementById("attrBreakdown").innerHTML = Object.entries(ATTR_META).map(([k, meta]) => {
+        const val = Math.max(0, attrSumPeriod[k] || 0);
+        const pct = Math.round((val / totalPos) * 100);
+        return `
+          <div>
+            <div class="flex justify-between text-[11px] mb-1"><span class="font-semibold text-rpgText">${meta.name}</span><span class="text-rpgMuted">+${val} XP (${pct}%)</span></div>
+            <div class="w-full h-1.5 bg-rpgBg rounded-full overflow-hidden"><div class="bar-fill h-full bg-rpgGold rounded-full" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join("");
+
+      // Haftalık Değerlendirme (mevcut haftayı doldur)
+      const curWk = getIstanbulWeekKey();
+      document.getElementById("currentWeekBadge").textContent = curWk;
+      const curRev = state.weeklyReviews.find(r => r.weekKey === curWk);
+      document.getElementById("saveReviewBtn").textContent = curRev ? `${curWk} Değerlendirmesini Güncelle` : `${curWk} Değerlendirmesini Kaydet`;
+      document.getElementById("balanceSliders").innerHTML = Object.entries(ATTR_META).map(([k, meta]) => {
+        const v = curRev ? (curRev.scores[k] ?? 6) : 6;
+        return `
+          <div class="flex items-center gap-3">
+            <span class="text-xs font-semibold text-rpgText w-28 truncate">${meta.name}</span>
+            <input id="bal_${k}" type="range" min="1" max="10" value="${v}" oninput="document.getElementById('balv_${k}').textContent=this.value" class="flex-1" />
+            <span id="balv_${k}" class="text-xs font-extrabold text-rpgGold w-5 text-right">${v}</span>
+          </div>`;
+      }).join("");
+      if (curRev) {
+        if (!document.getElementById("revDid").value) document.getElementById("revDid").value = curRev.did || "";
+        if (!document.getElementById("revNext").value) document.getElementById("revNext").value = curRev.next || "";
+      }
+
+      document.getElementById("weeklyReviewHistory").innerHTML = state.weeklyReviews.length
+        ? state.weeklyReviews.map(r => {
+            const entries = Object.entries(r.scores).sort((a, b) => b[1] - a[1]);
+            const top = ATTR_META[entries[0][0]].name;
+            const low = ATTR_META[entries[entries.length - 1][0]].name;
+            return `
+              <div class="bg-rpgSec card-border rounded-xl p-3 text-xs">
+                <div class="flex justify-between font-bold text-rpgGold mb-1"><span>${r.weekKey}</span><span class="text-[10px] text-rpgMuted">${r.date}</span></div>
+                <div class="text-[10px] text-rpgMuted mb-1">Güçlü: <span class="text-rpgSuccess font-semibold">${top} (${entries[0][1]})</span> · Odak: <span class="text-rpgWarn font-semibold">${low} (${entries[entries.length-1][1]})</span></div>
+                <div class="flex flex-wrap gap-1.5 text-[10px] text-rpgText mb-1">${Object.entries(r.scores).map(([k, val]) => `<span class="px-1.5 py-0.5 rounded bg-rpgBg">${ATTR_META[k].icon} ${val}</span>`).join("")}</div>
+                ${r.did ? `<div class="text-[11px] text-rpgText">“${r.did}”</div>` : ''}
+              </div>`;
+          }).join("")
+        : `<div class="text-xs text-rpgMuted text-center py-2">Henüz haftalık değerlendirme yok.</div>`;
+
+      document.getElementById("journalList").innerHTML = state.journalEntries.length
+        ? state.journalEntries.slice(0, 10).map(j => `<div class="bg-rpgSec card-border rounded-xl px-3 py-2"><div class="text-xs text-rpgText">${j.text}</div><div class="text-[10px] text-rpgMuted mt-0.5">${formatTRDateTime(j.timestamp)}</div></div>`).join("")
+        : `<div class="text-xs text-rpgMuted text-center py-2">Henüz not eklenmedi.</div>`;
+
+      document.getElementById("lifeEventsList").innerHTML = state.lifeEvents.map(ev => `<div class="flex items-center justify-between gap-2 bg-rpgSec card-border rounded-xl px-3 py-2"><span class="text-xs font-semibold text-rpgGold">◆ ${ev.text}</span><span class="text-[10px] text-rpgMuted shrink-0">${ev.date}</span></div>`).join("");
+
+      document.getElementById("autoBackupToggle").checked = Boolean(state.settings?.autoBackup);
+      document.getElementById("lastBackupLabel").textContent = state.settings?.lastBackupAt
+        ? `Son otomatik yedek: ${formatTRDateTime(state.settings.lastBackupAt)}`
+        : "Her değişiklikte cihaz içi yedek snapshot'ı alır";
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
